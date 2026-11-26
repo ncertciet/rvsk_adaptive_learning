@@ -12,9 +12,12 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   Min,
   validateSync,
 } from 'class-validator';
+
+export const DEFAULT_API_PREFIX = 'api/v1';
 
 class EnvironmentVariables {
   @IsOptional()
@@ -26,6 +29,11 @@ class EnvironmentVariables {
   @IsInt()
   @Min(1)
   PORT = 3000;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/)
+  API_PREFIX = DEFAULT_API_PREFIX;
 
   @IsOptional()
   @IsString()

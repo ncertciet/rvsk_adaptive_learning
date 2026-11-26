@@ -161,6 +161,22 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     await app?.close();
   }, 30_000);
 
+  it('reports a reachable PostgreSQL database through the health endpoint', async () => {
+    const response = await request(app.getHttpServer() as App)
+      .get('/api/v1/health')
+      .expect(200);
+    const { timestamp } = response.body as { timestamp: string };
+    expect(timestamp).toEqual(expect.any(String));
+    expect(response.body).toEqual({
+      status: 'up',
+      components: [
+        { name: 'application', status: 'up' },
+        { name: 'database', status: 'up' },
+      ],
+      timestamp,
+    });
+  });
+
   it('stores programme registration mediums as an array on the programme', async () => {
     const program = await dataSource.getRepository(PalProgram).findOneByOrFail({
       pal_program_id: programId,

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { validateEnvironment } from './config/environment';
 import { createDatabaseOptions } from './database/database-options';
+import { HealthModule } from './health/health.module';
 import { PalAssessmentModule } from './pal-assessment/pal-assessment.module';
 import { PalEnrolmentModule } from './pal-enrolment/pal-enrolment.module';
 import { PalFrameworkModule } from './pal-framework/pal-framework.module';
@@ -18,6 +19,7 @@ import { PalFrameworkModule } from './pal-framework/pal-framework.module';
       useFactory: () => createDatabaseOptions(process.env),
     }),
     AuthModule,
+    HealthModule,
     PalFrameworkModule,
     PalEnrolmentModule,
     PalAssessmentModule,

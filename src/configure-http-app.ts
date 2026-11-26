@@ -6,9 +6,13 @@ import {
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { flattenValidationErrors } from './common/request-validation';
+import { DEFAULT_API_PREFIX } from './config/environment';
 
-export function configureHttpApp(app: INestApplication): void {
-  app.setGlobalPrefix('api/v1');
+export function configureHttpApp(
+  app: INestApplication,
+  apiPrefix = DEFAULT_API_PREFIX,
+): void {
+  app.setGlobalPrefix(apiPrefix);
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

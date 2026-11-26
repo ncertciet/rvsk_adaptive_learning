@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "3da46cb2-879e-4e8d-a22e-5551e987a7ab",
     "name": "RVSK Adaptive Learning API",
-    "description": "Requests for PAL programme registration, enrolment ingestion, and assessment ingestion. Set bearerToken to a valid external-auth service token and update stateCode and academicYear for your environment. Run the requests in order: successful programme registration saves pal_program_id for the ingestion requests. Before running, start the API, apply migrations, seed an active academic year, and configure assessment score bounds for your environment.",
+    "description": "Health and PAL API requests. Set baseUrl to the server origin and apiPrefix to the server's API_PREFIX. Set bearerToken to a valid external-auth service token and update stateCode and academicYear for your environment. Run the PAL requests in order: successful programme registration saves pal_program_id for the ingestion requests. Before running, start the API, apply migrations, seed an active academic year, and configure assessment score bounds for your environment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -16,6 +16,43 @@
     ]
   },
   "item": [
+    {
+      "name": "Health",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "url": {
+          "raw": "{{baseUrl}}/{{apiPrefix}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{apiPrefix}}",
+            "health"
+          ]
+        },
+        "description": "Public API and database connectivity check. Returns 200 when both components are up, or 503 with overall and database status down. Includes a UTC ISO timestamp; does not check external services."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Health returns HTTP 200 with both components up', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.status).to.eql('up');",
+              "  pm.expect(body.components).to.deep.eql([{name: 'application', status: 'up'}, {name: 'database', status: 'up'}]);",
+              "  pm.expect(new Date(body.timestamp).toISOString()).to.eql(body.timestamp);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
     {
       "name": "PAL programmes",
       "item": [
@@ -39,11 +76,12 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/pal/programs",
+              "raw": "{{baseUrl}}/{{apiPrefix}}/pal/programs",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "{{apiPrefix}}",
                 "pal",
                 "programs"
               ]
@@ -95,11 +133,12 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/pal/enrolment",
+              "raw": "{{baseUrl}}/{{apiPrefix}}/pal/enrolment",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "{{apiPrefix}}",
                 "pal",
                 "enrolment"
               ]
@@ -145,11 +184,12 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/pal/assessment",
+              "raw": "{{baseUrl}}/{{apiPrefix}}/pal/assessment",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "{{apiPrefix}}",
                 "pal",
                 "assessment"
               ]
@@ -176,7 +216,12 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "http://localhost:3000/api/v1",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiPrefix",
+      "value": "api/v1",
       "type": "string"
     },
     {

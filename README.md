@@ -21,6 +21,8 @@ Set `LOG_TO_FILE=true` and `LOG_DIR=logs` to write application logs to the root 
 
 `PORT`, `DB_PORT`, and `DB_POOL_SIZE` are converted from environment strings and validated as positive integers (defaults: `3000`, `5432`, and `10`).
 
+Set `API_PREFIX=api/v1` in `.env` to configure the prefix for all API routes. It defaults to `api/v1`; use non-empty slash-separated segments containing letters, digits, underscores, or hyphens, without leading or trailing slashes. Swagger remains at `/api-docs`.
+
 Set `AUTH_BASE_URL` to the external authentication service base URL. Authentication is enabled by default. Every PAL API request must include `Authorization: Bearer <token>`; the API validates that token by calling `GET {AUTH_BASE_URL}/auth/me` with the same Bearer token and a 10-second timeout. JWTs are not decoded locally.
 
 For all three PAL APIs, the request body's `state_code` must match the authenticated user's two-digit state code. For example, a token with `state_id: 1` can submit only `state_code: "01"`. A mismatch returns HTTP `403 Forbidden` before any business data is written, with no role-based exception. State `00` is not a wildcard.
@@ -72,14 +74,15 @@ npm run start:prod
 
 Swagger is available at [http://localhost:3000/api-docs](http://localhost:3000/api-docs).
 The PAL endpoint documentation and examples are maintained in [pal.swagger.ts](./src/swagger/pal.swagger.ts).
-The importable [Postman collection](./docs/rvsk-adaptive-learning.postman_collection.json) includes all three API requests; set its `bearerToken` variable before use.
+The importable [Postman collection](./docs/rvsk-adaptive-learning.postman_collection.json) includes the health and PAL requests. Set `baseUrl` to the server origin, `apiPrefix` to the configured `API_PREFIX`, and `bearerToken` before using the PAL requests.
 
 ## API endpoints
 
-All endpoints are under `/api/v1`. Requests use JSON and must match the request contracts in [specs/requirements.md](./specs/requirements.md). All three routes require an active external-authenticated user Bearer token.
+With the default prefix, endpoints are under `/api/v1`; replace it below with the configured `API_PREFIX` when different. PAL requests use JSON and must match the request contracts in [specs/requirements.md](./specs/requirements.md). The three PAL routes require an active external-authenticated user Bearer token.
 
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/api/v1/health` | Public API and database connectivity check. Returns HTTP 200 when both components are `up`, or HTTP 503 with overall and database status `down` if the database check fails. Responses include a UTC ISO timestamp. Does not check external services. |
 | POST | `/api/v1/pal/programs` | Register a PAL programme and generate its `pal_program_id`. |
 | POST | `/api/v1/pal/enrolment` | Insert or update school-level teacher data and student grade/subject/gender counts. |
 | POST | `/api/v1/pal/assessment` | Store a pre/post assessment submission by school, grade, subject, and gender. |

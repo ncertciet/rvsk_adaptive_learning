@@ -23,6 +23,21 @@ describe('validateEnvironment', () => {
     expect(() => validateEnvironment(config)).not.toThrow();
   });
 
+  it('accepts a configured API prefix', () => {
+    expect(() =>
+      validateEnvironment({ ...config, API_PREFIX: 'api/v2' }),
+    ).not.toThrow();
+  });
+
+  it.each(['', '/', '/api/v1', 'api/v1/', 'api//v1', 'api v1'])(
+    'rejects invalid API prefix %s',
+    (prefix) => {
+      expect(() =>
+        validateEnvironment({ ...config, API_PREFIX: prefix }),
+      ).toThrow(/API_PREFIX/);
+    },
+  );
+
   it('accepts file logging configuration', () => {
     expect(() =>
       validateEnvironment({
