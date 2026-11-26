@@ -1,0 +1,122 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import {
+  AcademicYear,
+  PalProgram,
+  PalProgramGrade,
+  PalProgramSubject,
+} from '../database/entities';
+import { RegisterProgramDto } from './dto/register-program.dto';
+import { getDatabaseSchema } from '../database/database-schema';
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === '23505'
+  );
+}
+
+function assertUniqueValues(label: string, values: string[]): void {
+  if (new Set(values).size !== values.length) {
+    throw new BadRequestException(`${label} must not contain duplicates`);
+  }
+}
+
+@Injectable()
+export class PalFrameworkService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  async register(dto: RegisterProgramDto) {
+    assertUniqueValues(
+      'pal_medium_of_instructions',
+      dto.pal_medium_of_instructions,
+    );
+    assertUniqueValues('grades_covered', dto.grades_covered);
+    assertUniqueValues('pal_subjects_covered', dto.pal_subjects_covered);
+
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const academicYear = await manager
+          .getRepository(AcademicYear)
+          .findOneBy({ academic_year_code: dto.academic_year });
+        if (!academicYear) {
+          throw new NotFoundException('Academic year does not exist');
+        }
+        if (!academicYear.is_active) {
+          throw new BadRequestException('Academic year is inactive');
+        }
+
+        const existing = await manager.getRepository(PalProgram).findOneBy({
+          academic_year_id: academicYear.academic_year_id,
+          state_code: dto.state_code,
+          pal_program_name: dto.pal_program_name,
+        });
+        if (existing) {
+          throw new ConflictException(
+            'A programme with this state, academic year, and name already exists',
+          );
+        }
+
+        const programRepository = manager.getRepository(PalProgram);
+        const schema = getDatabaseSchema(programRepository.metadata.schema);
+        const sequenceRows: Array<{ value: string }> = await manager.query(
+          'SELECT nextval($1::regclass)::text AS value',
+          [`"${schema}"."pal_program_id_seq"`],
+        );
+        const sequenceValue = Number(sequenceRows[0]?.value);
+        if (!Number.isSafeInteger(sequenceValue) || sequenceValue < 1) {
+          throw new Error('PAL programme identifier sequence is unavailable');
+        }
+        const programId = `PAL${dto.academic_year.slice(0, 4)}-${String(
+          sequenceValue,
+        ).padStart(3, '0')}`;
+
+        const program = await programRepository.save(
+          programRepository.create({
+            pal_program_id: programId,
+            academic_year_id: academicYear.academic_year_id,
+            state_code: dto.state_code,
+            pal_program_name: dto.pal_program_name,
+            pal_application_name: dto.pal_application_name,
+            pal_platform_medium: dto.pal_platform_medium,
+            pal_medium_of_instructions: dto.pal_medium_of_instructions,
+            integration_mechanism: dto.integration_mechanism,
+            technical_architecture: dto.technical_architecture,
+            teacher_dashboard_availability: dto.teacher_dashboard_availability,
+          }),
+        );
+
+        await manager.getRepository(PalProgramGrade).insert(
+          dto.grades_covered.map((grade) => ({
+            pal_program_id: program.pal_program_id,
+            grade,
+          })),
+        );
+        await manager.getRepository(PalProgramSubject).insert(
+          dto.pal_subjects_covered.map((subject) => ({
+            pal_program_id: program.pal_program_id,
+            subject,
+          })),
+        );
+
+        return {
+          status: 'success',
+          pal_program_id: program.pal_program_id,
+          message: 'PAL programme registered successfully',
+        };
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('Programme already exists');
+      }
+      throw error;
+    }
+  }
+}

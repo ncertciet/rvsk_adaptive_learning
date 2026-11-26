@@ -1,0 +1,203 @@
+{
+  "info": {
+    "_postman_id": "3da46cb2-879e-4e8d-a22e-5551e987a7ab",
+    "name": "RVSK Adaptive Learning API",
+    "description": "Requests for PAL programme registration, enrolment ingestion, and assessment ingestion. Set bearerToken to a valid external-auth service token and update stateCode and academicYear for your environment. Run the requests in order: successful programme registration saves pal_program_id for the ingestion requests. Before running, start the API, apply migrations, seed an active academic year, and configure assessment score bounds for your environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{bearerToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "PAL programmes",
+      "item": [
+        {
+          "name": "Register PAL programme",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": \"Mobile Application\",\n  \"pal_medium_of_instructions\": [\n    \"Hindi\",\n    \"English\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"Mathematics\",\n    \"English\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pal/programs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pal",
+                "programs"
+              ]
+            },
+            "description": "Registers a PAL programme. On HTTP 201, saves the returned pal_program_id as a collection variable for the enrolment and assessment requests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Programme registration returns HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const response = pm.response.json();",
+                  "  if (response.pal_program_id) {",
+                  "    pm.collectionVariables.set('palProgramId', response.pal_program_id);",
+                  "  }",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PAL enrolment",
+      "item": [
+        {
+          "name": "Ingest enrolment data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"submission_reference\": \"ENR-{{$guid}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"teacher_enrolment\": {\n        \"total_pal_enrolled_teachers\": 25,\n        \"teacher_training_enrolled\": 20,\n        \"teacher_training_trained\": 18\n      },\n      \"student_enrolment\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"Mathematics\",\n              \"gender_wise\": [\n                {\n                  \"gender\": \"Male\",\n                  \"student_count\": 30\n                },\n                {\n                  \"gender\": \"Female\",\n                  \"student_count\": 28\n                },\n                {\n                  \"gender\": \"Other\",\n                  \"student_count\": 2\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pal/enrolment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pal",
+                "enrolment"
+              ]
+            },
+            "description": "Inserts or updates current enrolment. Teachers match by programme + UDISE; students match by programme + UDISE + grade + subject + gender. Matching counts are replaced, new keys are inserted, and omitted rows remain unchanged. The sample generates a new reference on each send; setting a fixed reference is also supported for updates within the same programme. Reuse across programmes returns 409. Success remains HTTP 201 and reports separate inserted/updated counts. The programme must exist and stateCode must match the programme."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Enrolment ingestion returns HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PAL assessment",
+      "item": [
+        {
+          "name": "Ingest assessment data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"grades\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"Mathematics\",\n              \"gender_assessment\": [\n                {\n                  \"gender\": \"Male\",\n                  \"assessed_student_count\": 30,\n                  \"pre_assessment_score\": 42.5,\n                  \"post_assessment_score\": 68.75,\n                  \"learning_improvement_percentage\": 61.76,\n                  \"time_usage_minutes\": 120,\n                  \"pre_assessment_date\": \"2026-07-10\",\n                  \"post_assessment_date\": \"2026-10-10\"\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pal/assessment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pal",
+                "assessment"
+              ]
+            },
+            "description": "Ingests assessment records. The matching programme, enrolment snapshot, stateCode, and configured score bounds must allow the submitted data."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Assessment ingestion returns HTTP 201', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "bearerToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stateCode",
+      "value": "07",
+      "type": "string"
+    },
+    {
+      "key": "academicYear",
+      "value": "2026-27",
+      "type": "string"
+    },
+    {
+      "key": "palProgramId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
