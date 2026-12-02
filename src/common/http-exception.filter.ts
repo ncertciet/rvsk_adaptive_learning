@@ -17,6 +17,17 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const response = context.getResponse<Response>();
     const request = context.getRequest<Request>();
 
+    if (
+      exception instanceof Error &&
+      'type' in exception &&
+      exception.type === 'entity.too.large'
+    ) {
+      exception = new HttpException(
+        'Request body exceeds the allowed size',
+        HttpStatus.PAYLOAD_TOO_LARGE,
+      );
+    }
+
     if (exception instanceof HttpException) {
       const statusCode = exception.getStatus();
       const body = exception.getResponse();

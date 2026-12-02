@@ -12,6 +12,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { configureHttpApp } from '../configure-http-app';
+import { IngestionService } from '../ingestion/ingestion.service';
 import { PalAssessmentController } from '../pal-assessment/pal-assessment.controller';
 import { PalAssessmentService } from '../pal-assessment/pal-assessment.service';
 import { PalEnrolmentController } from '../pal-enrolment/pal-enrolment.controller';
@@ -97,6 +98,7 @@ describe('AuthGuard', () => {
             },
           },
           { provide: PalFrameworkService, useValue: { register: write } },
+          { provide: IngestionService, useValue: { submit: write } },
           { provide: PalEnrolmentService, useValue: { ingest: write } },
           { provide: PalAssessmentService, useValue: { ingest: write } },
         ],

@@ -73,9 +73,16 @@ async function validateProgramme(
 export class PalEnrolmentService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async ingest(dto: CreateEnrolmentDto) {
+  async ingest(
+    dto: CreateEnrolmentDto,
+    options?: {
+      manager?: EntityManager;
+      validateOnly?: boolean;
+      totalSchoolsReceived?: number;
+    },
+  ) {
     try {
-      return await this.dataSource.transaction(async (manager) => {
+      const execute = async (manager: EntityManager) => {
         const { grades, subjects } = await validateProgramme(
           manager,
           dto.pal_program_id,
@@ -191,6 +198,10 @@ export class PalEnrolmentService {
           );
         }
 
+        if (options?.validateOnly) {
+          return;
+        }
+
         const submission = await submissions.save(
           submissions.create({
             ...(existingSubmission
@@ -202,7 +213,8 @@ export class PalEnrolmentService {
             pal_program_id: dto.pal_program_id,
             state_code: dto.state_code,
             submission_reference: dto.submission_reference,
-            total_schools_received: dto.schools.length,
+            total_schools_received:
+              options?.totalSchoolsReceived ?? dto.schools.length,
             submission_date: new Date(),
             submission_status: 'accepted',
           }),
@@ -267,7 +279,10 @@ export class PalEnrolmentService {
             total_student_records_updated: studentUpdated,
           },
         };
-      });
+      };
+      return options?.manager
+        ? await execute(options.manager)
+        : await this.dataSource.transaction(execute);
     } catch (error) {
       if (isReferenceConflict(error)) {
         throw new ConflictException(

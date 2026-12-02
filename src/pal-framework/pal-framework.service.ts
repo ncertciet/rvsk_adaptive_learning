@@ -4,12 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import {
   AcademicYear,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
+  PalMedium,
+  PalSubject,
 } from '../database/entities';
 import { RegisterProgramDto } from './dto/register-program.dto';
 import { getDatabaseSchema } from '../database/database-schema';
@@ -51,6 +53,21 @@ export class PalFrameworkService {
         }
         if (!academicYear.is_active) {
           throw new BadRequestException('Academic year is inactive');
+        }
+
+        const [mediums, subjects] = await Promise.all([
+          manager.getRepository(PalMedium).findBy({
+            medium_code: In(dto.pal_medium_of_instructions),
+          }),
+          manager.getRepository(PalSubject).findBy({
+            subject_code: In(dto.pal_subjects_covered),
+          }),
+        ]);
+        if (mediums.length !== dto.pal_medium_of_instructions.length) {
+          throw new BadRequestException('Invalid medium code');
+        }
+        if (subjects.length !== dto.pal_subjects_covered.length) {
+          throw new BadRequestException('Invalid subject code');
         }
 
         const existing = await manager.getRepository(PalProgram).findOneBy({

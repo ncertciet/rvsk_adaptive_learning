@@ -11,8 +11,11 @@ export class CreatePalSchema1796500000000 implements MigrationInterface {
       [`"${schema}".pal_academic_year_master`],
     )) as Array<{ table_name: string | null }>;
     if (existing[0].table_name) {
+      if (await this.adoptLegacySchema(queryRunner, schema)) {
+        return;
+      }
       throw new Error(
-        'The consolidated PAL migration requires a fresh database schema. Existing installations must be backed up and migrated separately.',
+        'The existing PAL schema does not match the supported legacy migration history. Back it up and migrate it separately.',
       );
     }
     await queryRunner.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
@@ -149,6 +152,15 @@ export class CreatePalSchema1796500000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     const schema = this.getSchema(queryRunner);
+    const adoption = (await queryRunner.query(
+      'SELECT to_regclass($1) AS table_name',
+      [`"${schema}".pal_legacy_baseline_adoption`],
+    )) as Array<{ table_name: string | null }>;
+    if (adoption[0].table_name) {
+      throw new Error(
+        'Cannot revert an adopted legacy PAL baseline; restore a backup instead.',
+      );
+    }
     await queryRunner.query(`
       DROP TABLE IF EXISTS "${schema}".pal_assessment_fact;
       DROP TABLE IF EXISTS "${schema}".pal_student_enrolment;
@@ -160,6 +172,74 @@ export class CreatePalSchema1796500000000 implements MigrationInterface {
       DROP TABLE IF EXISTS "${schema}".pal_academic_year_master;
       DROP SEQUENCE IF EXISTS "${schema}".pal_program_id_seq;
     `);
+  }
+
+  private async adoptLegacySchema(
+    queryRunner: QueryRunner,
+    schema: string,
+  ): Promise<boolean> {
+    const migrationTable = (await queryRunner.query(
+      'SELECT to_regclass($1) AS table_name',
+      [`"${schema}".pal_migrations`],
+    )) as Array<{ table_name: string | null }>;
+    if (!migrationTable[0].table_name) {
+      return false;
+    }
+    const history = (await queryRunner.query(
+      `SELECT "name" FROM "${schema}".pal_migrations ORDER BY "timestamp"`,
+    )) as Array<{ name: string }>;
+    const expected = [
+      'CreatePalSchema1730000000000',
+      'ProgrammeEnrolmentUpsert1795000000000',
+      'ProgrammeAssessmentUpsert1796000000000',
+      'ProgrammeMediumArray1796100000000',
+    ];
+    if (
+      history.length !== expected.length ||
+      history.some((migration, index) => migration.name !== expected[index])
+    ) {
+      return false;
+    }
+    const legacyShape = (await queryRunner.query(
+      `SELECT
+         to_regclass($1) IS NOT NULL AS has_submission,
+         EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_schema = $2 AND table_name = 'pal_assessment_fact'
+             AND column_name = 'assessment_submission_id'
+         ) AS has_submission_id,
+         EXISTS (
+           SELECT 1 FROM information_schema.columns
+           WHERE table_schema = $2 AND table_name = 'pal_program_master'
+             AND column_name = 'pal_medium_of_instructions' AND udt_name = '_text'
+         ) AS has_medium_array`,
+      [`"${schema}".pal_assessment_submission`, schema],
+    )) as Array<{
+      has_submission: boolean;
+      has_submission_id: boolean;
+      has_medium_array: boolean;
+    }>;
+    if (
+      !legacyShape[0].has_submission ||
+      !legacyShape[0].has_submission_id ||
+      !legacyShape[0].has_medium_array
+    ) {
+      return false;
+    }
+    await queryRunner.query(`
+      ALTER TABLE "${schema}".pal_assessment_fact
+        ALTER COLUMN assessment_submission_id DROP NOT NULL,
+        ALTER COLUMN pre_assessment_score DROP NOT NULL,
+        ALTER COLUMN post_assessment_score DROP NOT NULL,
+        ALTER COLUMN time_usage_minutes DROP NOT NULL,
+        ALTER COLUMN pre_assessment_date DROP NOT NULL,
+        ALTER COLUMN post_assessment_date DROP NOT NULL;
+      CREATE TABLE "${schema}".pal_legacy_baseline_adoption (
+        adopted_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO "${schema}".pal_legacy_baseline_adoption DEFAULT VALUES;
+    `);
+    return true;
   }
 
   private getSchema(queryRunner: QueryRunner): string {

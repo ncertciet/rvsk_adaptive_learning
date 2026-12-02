@@ -18,6 +18,8 @@ import {
 } from 'class-validator';
 
 export const DEFAULT_API_PREFIX = 'api/v1';
+export const DEFAULT_PGBOSS_SCHEMA = 'pgboss';
+export const DEFAULT_SCHOOLS_PER_BATCH = 25;
 
 class EnvironmentVariables {
   @IsOptional()
@@ -60,6 +62,15 @@ class EnvironmentVariables {
   @IsString()
   DB_SCHEMA = DEFAULT_DATABASE_SCHEMA;
 
+  @IsOptional()
+  @IsString()
+  @Matches(/^[a-z_][a-z0-9_]{0,62}$/)
+  PGBOSS_SCHEMA = DEFAULT_PGBOSS_SCHEMA;
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  SCHOOLS_PER_BATCH = DEFAULT_SCHOOLS_PER_BATCH;
   @IsOptional()
   @IsBooleanString()
   DB_SYNCHRONIZE = 'false';

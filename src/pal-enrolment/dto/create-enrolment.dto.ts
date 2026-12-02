@@ -7,6 +7,7 @@ import {
   IsNotEmpty,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -26,11 +27,12 @@ export class GenderCountDto {
   @ApiProperty({ example: 30, minimum: 0 })
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   student_count: number;
 }
 
 export class EnrolmentSubjectDto {
-  @ApiProperty({ example: 'Mathematics' })
+  @ApiProperty({ example: 'MATH', description: 'Subject master code' })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
@@ -65,16 +67,19 @@ export class TeacherEnrolmentDto {
   @ApiProperty({ example: 25, minimum: 0 })
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   total_pal_enrolled_teachers: number;
 
   @ApiProperty({ example: 20, minimum: 0 })
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   teacher_training_enrolled: number;
 
   @ApiProperty({ example: 18, minimum: 0 })
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   teacher_training_trained: number;
 }
 

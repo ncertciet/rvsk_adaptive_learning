@@ -1,5 +1,7 @@
 # RVSK Adaptive Learning (PAL) Backend — Implementation Tasks
 
+> Historical plan: statements below prohibiting queues or requiring synchronous all-or-nothing ingestion and assessment enrolment eligibility are superseded. See the [README](../README.md) and [validation and flow guide](../docs/validation-and-flow.md) for current behavior.
+
 Use the requirements in [requirements.md](./requirements.md) as the source of truth. Keep the three API request contracts and their nesting unchanged. Complete tasks in dependency order; do not add asynchronous ingestion, queues, or partial-success behavior.
 
 ## Phase 1 — Workspace inspection and application foundation

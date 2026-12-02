@@ -1,6 +1,6 @@
 # PAL database relationship diagram
 
-This diagram reflects the consolidated PostgreSQL migration for the `rvsk_adaptive_learning` schema, including programme-level enrolment, single-table assessments, and programme medium array storage. It shows the eight PAL business tables. Open this file in a Markdown preview that supports Mermaid to render the diagram.
+This diagram reflects the PAL migrations for the `rvsk_adaptive_learning` schema, including code masters, programme-level enrolment, single-table assessments, and programme medium array storage. Open this file in a Markdown preview that supports Mermaid to render the diagram.
 
 ## Entity-relationship diagram
 
@@ -9,6 +9,10 @@ erDiagram
     pal_academic_year_master ||..o{ pal_program_master : contains
     pal_program_master ||..o{ pal_program_grade : covers
     pal_program_master ||..o{ pal_program_subject : covers
+    pal_subject_master ||..o{ pal_program_subject : identifies
+    pal_subject_master ||..o{ pal_student_enrolment : identifies
+    pal_subject_master ||..o{ pal_assessment_fact : identifies
+    pal_program_master ||..o{ pal_enrolment_reference : reserves
     pal_program_master ||..o{ pal_enrolment_submission : receives
     pal_program_master ||..o{ pal_teacher_enrolment : tracks
     pal_program_master ||..o{ pal_student_enrolment : tracks
@@ -25,6 +29,16 @@ erDiagram
         boolean is_active
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    pal_medium_master {
+        varchar medium_code PK
+        varchar medium_name UK
+    }
+
+    pal_subject_master {
+        varchar subject_code PK
+        varchar subject_name UK
     }
 
     pal_program_master {
@@ -68,6 +82,11 @@ erDiagram
         integer total_schools_received
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    pal_enrolment_reference {
+        varchar submission_reference PK
+        varchar pal_program_id FK
     }
 
     pal_teacher_enrolment {
@@ -130,7 +149,10 @@ erDiagram
 ## How enrolments and assessments relate
 
 - **Nullable assessment fields:** `pre_assessment_score`, `post_assessment_score`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date` allow `NULL`. Omitted, null, or blank API values clear those fields on matching records. Supplied values remain validated.
-- **Programme mediums** are stored in `pal_program_master.pal_medium_of_instructions` as a PostgreSQL `text[]`, not a comma-separated string or a separate table.
+- **Programme mediums** are master codes stored in `pal_program_master.pal_medium_of_instructions` as a PostgreSQL `text[]`; the API validates each code against `pal_medium_master`, but there is no array foreign key.
+- **Subjects** in programme coverage, student enrolment, and assessment are codes with foreign keys to `pal_subject_master`.
+- **Reference reservations** are assigned to a programme when enrolment is queued and remain reserved even if processing fails; existing submission references are backfilled during migration.
 - **Enrolment stores current counts.** Matching keys update in place; new keys are inserted, and omitted keys remain unchanged. Each teacher or student row references the last enrolment submission that supplied it.
-- **Assessments store current values in one table.** Matching keys update in place; new keys are inserted, and omitted keys remain unchanged. There is no assessment submission reference, separate submission table, or submission metadata history. The programme determines the state and academic year. Eligibility is checked against current student enrolment for the same programme, school, grade, subject, and gender, in the application rather than through a foreign key.
+- **Assessments store current values in one table.** Matching keys update in place; new keys are inserted, and omitted keys remain unchanged. There is no assessment submission reference, separate submission table, or submission metadata history. The programme determines the state and academic year. Assessments do not require matching student enrolment.
+- **Queue data** is stored in the shared pg-boss schema (`PGBOSS_SCHEMA`, default `pgboss`), with no business-table foreign keys. Jobs contain the request payload and are processed in batches; see [database setup](../README.md#database-setup).
 - `pal_migrations` is TypeORM bookkeeping with no business relationships. `pal_program_id_seq` is a standalone sequence used to generate programme IDs. Neither is included in the diagram.

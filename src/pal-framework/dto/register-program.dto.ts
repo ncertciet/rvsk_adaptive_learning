@@ -57,7 +57,11 @@ export class RegisterProgramDto {
   @MaxLength(100)
   pal_platform_medium: string;
 
-  @ApiProperty({ type: [String], example: ['Hindi', 'English'] })
+  @ApiProperty({
+    type: [String],
+    example: ['HI', 'EN'],
+    description: 'Medium master codes',
+  })
   @IsArray()
   @ArrayMinSize(1)
   @Transform(trimArray)
@@ -90,7 +94,11 @@ export class RegisterProgramDto {
   @MaxLength(20, { each: true })
   grades_covered: string[];
 
-  @ApiProperty({ type: [String], example: ['Mathematics', 'English'] })
+  @ApiProperty({
+    type: [String],
+    example: ['MATH', 'ENG'],
+    description: 'Subject master codes',
+  })
   @IsArray()
   @ArrayMinSize(1)
   @Transform(trimArray)

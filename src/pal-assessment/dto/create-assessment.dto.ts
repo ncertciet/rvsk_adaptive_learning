@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -32,6 +33,7 @@ export class GenderAssessmentDto {
   @ApiProperty({ example: 30, minimum: 0 })
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   assessed_student_count: number;
 
   @ApiPropertyOptional({ type: Number, example: 42.5, nullable: true })
@@ -60,6 +62,7 @@ export class GenderAssessmentDto {
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   time_usage_minutes?: number | null;
 
   @ApiPropertyOptional({
@@ -88,7 +91,7 @@ export class GenderAssessmentDto {
 }
 
 export class AssessmentSubjectDto {
-  @ApiProperty({ example: 'Mathematics' })
+  @ApiProperty({ example: 'MATH', description: 'Subject master code' })
   @Transform(trim)
   @IsString()
   @IsNotEmpty()

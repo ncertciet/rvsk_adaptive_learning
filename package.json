@@ -1,7 +1,7 @@
 {
   "name": "rvsk-adaptive-learning-api",
   "version": "1.0.0",
-  "description": "Synchronous backend APIs for RVSK Personalized Adaptive Learning",
+  "description": "Backend APIs for RVSK Personalized Adaptive Learning",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
@@ -35,6 +35,7 @@
     "class-validator": "^0.15.1",
     "dotenv": "^18.0.10",
     "pg": "^8.23.1",
+    "pg-boss": "^9.0.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "typeorm": "^0.3.31"

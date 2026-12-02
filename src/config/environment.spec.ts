@@ -110,7 +110,13 @@ describe('validateEnvironment', () => {
     },
   );
 
-  it.each(['PORT', 'DB_PORT', 'DB_POOL_SIZE'])(
+  it('accepts a configured number of schools per batch', () => {
+    expect(() =>
+      validateEnvironment({ ...config, SCHOOLS_PER_BATCH: '50' }),
+    ).not.toThrow();
+  });
+
+  it.each(['PORT', 'DB_PORT', 'DB_POOL_SIZE', 'SCHOOLS_PER_BATCH'])(
     'rejects invalid values for %s',
     (key) => {
       for (const value of ['not-a-number', '0', '-1', '1.5', '']) {

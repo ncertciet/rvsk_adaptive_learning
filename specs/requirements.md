@@ -1,5 +1,7 @@
 # RVSK Adaptive Learning (PAL) Backend Requirements
 
+> Historical specification: the asynchronous ingestion, master-code, migration, and status requirements supersede conflicting statements and examples below. For current behavior and contracts, see the [README](../README.md) and [validation and flow guide](../docs/validation-and-flow.md).
+
 ## 1. Purpose and scope
 
 Build a production-ready backend for RVSK Personalized Adaptive Learning (PAL). The service registers PAL programmes and synchronously ingests student/teacher enrolment and student assessment submissions. The three business APIs are:

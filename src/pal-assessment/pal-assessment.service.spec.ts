@@ -252,38 +252,13 @@ describe('PalAssessmentService', () => {
     );
   });
 
-  it('checks enrolment eligibility and assessed count limits', async () => {
+  it('accepts assessments without looking up student enrolment', async () => {
     (enrolmentRepository.findBy as jest.Mock).mockResolvedValue([]);
-    await expect(service.ingest(dto)).rejects.toThrow(
-      'Assessment requires an existing student enrolment submission',
-    );
-
-    (enrolmentRepository.findBy as jest.Mock).mockResolvedValue([
-      {
-        udise_code: '07010100101',
-        grade: '2',
-        subject: 'Mathematics',
-        gender: 'Female',
-        student_count: 3,
-      },
-    ]);
-    await expect(service.ingest(dto)).rejects.toThrow(
-      'No matching student enrolment found',
-    );
-
-    (enrolmentRepository.findBy as jest.Mock).mockResolvedValue([
-      {
-        udise_code: '07010100101',
-        grade: '2',
-        subject: 'Mathematics',
-        gender: 'Male',
-        student_count: 1,
-      },
-    ]);
-    await expect(service.ingest(dto)).rejects.toThrow(
-      'assessed_student_count exceeds eligible enrolment',
-    );
-    expect(factRepository.upsert).not.toHaveBeenCalled();
+    await expect(service.ingest(dto)).resolves.toMatchObject({
+      status: 'success',
+    });
+    expect(enrolmentRepository.findBy).not.toHaveBeenCalled();
+    expect(factRepository.upsert).toHaveBeenCalled();
   });
 
   it('handles a valid zero-record request without issuing an upsert', async () => {

@@ -5,9 +5,28 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  PrimaryColumn,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+
+@Entity({ name: 'pal_medium_master' })
+export class PalMedium {
+  @PrimaryColumn({ type: 'varchar', length: 100 })
+  medium_code: string;
+
+  @Column({ type: 'varchar', length: 100, unique: true })
+  medium_name: string;
+}
+
+@Entity({ name: 'pal_subject_master' })
+export class PalSubject {
+  @PrimaryColumn({ type: 'varchar', length: 100 })
+  subject_code: string;
+
+  @Column({ type: 'varchar', length: 100, unique: true })
+  subject_name: string;
+}
 
 @Entity({ name: 'pal_academic_year_master' })
 @Index('uq_pal_academic_year_code', ['academic_year_code'], { unique: true })
@@ -350,6 +369,8 @@ export class AssessmentFact {
 
 export const PAL_ENTITIES = [
   AcademicYear,
+  PalMedium,
+  PalSubject,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,

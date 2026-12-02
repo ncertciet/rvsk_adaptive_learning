@@ -9,6 +9,8 @@ import {
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
+  PalMedium,
+  PalSubject,
 } from '../database/entities';
 import { PalFrameworkService } from './pal-framework.service';
 
@@ -55,6 +57,28 @@ describe('PalFrameworkService', () => {
       [PalProgram, programRepository],
       [PalProgramGrade, gradeRepository],
       [PalProgramSubject, subjectRepository],
+      [
+        PalMedium,
+        {
+          findBy: jest
+            .fn()
+            .mockResolvedValue([
+              { medium_code: 'Hindi' },
+              { medium_code: 'English' },
+            ]),
+        },
+      ],
+      [
+        PalSubject,
+        {
+          findBy: jest
+            .fn()
+            .mockResolvedValue([
+              { subject_code: 'Maths' },
+              { subject_code: 'English' },
+            ]),
+        },
+      ],
     ]);
     query = jest.fn().mockResolvedValue([{ value: '12' }]);
     manager = {
@@ -131,6 +155,15 @@ describe('PalFrameworkService', () => {
     await expect(service.register(dto)).rejects.toBeInstanceOf(
       BadRequestException,
     );
+  });
+
+  it('rejects unknown medium and subject codes', async () => {
+    const medium = repositories.get(PalMedium)!;
+    (medium.findBy as jest.Mock).mockResolvedValueOnce([]);
+    await expect(service.register(dto)).rejects.toThrow('Invalid medium code');
+    const subject = repositories.get(PalSubject)!;
+    (subject.findBy as jest.Mock).mockResolvedValueOnce([]);
+    await expect(service.register(dto)).rejects.toThrow('Invalid subject code');
   });
 
   it('rejects a matching programme business key', async () => {

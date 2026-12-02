@@ -1,4 +1,5 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { IngestionService } from '../ingestion/ingestion.service';
 import {
   ApiIngestPalAssessment,
   ApiPalAssessment,
@@ -9,11 +10,18 @@ import { PalAssessmentService } from './pal-assessment.service';
 @ApiPalAssessment()
 @Controller('pal/assessment')
 export class PalAssessmentController {
-  constructor(private readonly service: PalAssessmentService) {}
+  constructor(
+    private readonly service: PalAssessmentService,
+    private readonly ingestion: IngestionService,
+  ) {}
 
   @Post()
+  @HttpCode(HttpStatus.ACCEPTED)
   @ApiIngestPalAssessment()
   ingest(@Body() dto: CreateAssessmentDto) {
-    return this.service.ingest(dto);
+    return this.ingestion.submit(
+      { kind: 'assessment', payload: dto },
+      (manager) => this.service.ingest(dto, { manager, validateOnly: true }),
+    );
   }
 }

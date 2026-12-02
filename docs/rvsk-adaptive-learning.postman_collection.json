@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "3da46cb2-879e-4e8d-a22e-5551e987a7ab",
     "name": "RVSK Adaptive Learning API",
-    "description": "Health and PAL API requests. Set baseUrl to the server origin and apiPrefix to the server's API_PREFIX. Set bearerToken to a valid external-auth service token and update stateCode and academicYear for your environment. Run the PAL requests in order: successful programme registration saves pal_program_id for the ingestion requests. Before running, start the API, apply migrations, seed an active academic year, and configure assessment score bounds for your environment.",
+    "description": "Health and PAL API requests. Configure baseUrl, apiPrefix, bearerToken, stateCode, academicYear, mediumCode and subjectCode. Provision the selected codes in the masters first. Register a programme, submit enrolment or assessment, then check its job status. Assessment does not require enrolment. Configure assessment score bounds before use.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -68,7 +68,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": \"Mobile Application\",\n  \"pal_medium_of_instructions\": [\n    \"Hindi\",\n    \"English\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"Mathematics\",\n    \"English\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
+              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": \"Mobile Application\",\n  \"pal_medium_of_instructions\": [\n    \"{{mediumCode}}\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"{{subjectCode}}\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -94,14 +94,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Programme registration returns HTTP 201', function () {",
+                  "pm.test('Programme registration returns HTTP 201 with a programme ID', function () {",
                   "  pm.response.to.have.status(201);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('success');",
+                  "  pm.expect(body.pal_program_id).to.match(/^PAL\\d{4}-\\d{3,}$/);",
                   "});",
                   "if (pm.response.code === 201) {",
-                  "  const response = pm.response.json();",
-                  "  if (response.pal_program_id) {",
-                  "    pm.collectionVariables.set('palProgramId', response.pal_program_id);",
-                  "  }",
+                  "  pm.collectionVariables.set('palProgramId', pm.response.json().pal_program_id);",
                   "}"
                 ]
               }
@@ -125,7 +125,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"submission_reference\": \"ENR-{{$guid}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"teacher_enrolment\": {\n        \"total_pal_enrolled_teachers\": 25,\n        \"teacher_training_enrolled\": 20,\n        \"teacher_training_trained\": 18\n      },\n      \"student_enrolment\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"Mathematics\",\n              \"gender_wise\": [\n                {\n                  \"gender\": \"Male\",\n                  \"student_count\": 30\n                },\n                {\n                  \"gender\": \"Female\",\n                  \"student_count\": 28\n                },\n                {\n                  \"gender\": \"Other\",\n                  \"student_count\": 2\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"submission_reference\": \"ENR-{{$guid}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"teacher_enrolment\": {\n        \"total_pal_enrolled_teachers\": 25,\n        \"teacher_training_enrolled\": 20,\n        \"teacher_training_trained\": 18\n      },\n      \"student_enrolment\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"{{subjectCode}}\",\n              \"gender_wise\": [\n                {\n                  \"gender\": \"Male\",\n                  \"student_count\": 30\n                },\n                {\n                  \"gender\": \"Female\",\n                  \"student_count\": 28\n                },\n                {\n                  \"gender\": \"Other\",\n                  \"student_count\": 2\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -143,7 +143,7 @@
                 "enrolment"
               ]
             },
-            "description": "Inserts or updates current enrolment. Teachers match by programme + UDISE; students match by programme + UDISE + grade + subject + gender. Matching counts are replaced, new keys are inserted, and omitted rows remain unchanged. The sample generates a new reference on each send; setting a fixed reference is also supported for updates within the same programme. Reuse across programmes returns 409. Success remains HTTP 201 and reports separate inserted/updated counts. The programme must exist and stateCode must match the programme."
+            "description": "Validates and queues enrolment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. A reference is reserved to one programme even while the job is pending or failed."
           },
           "event": [
             {
@@ -151,9 +151,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Enrolment ingestion returns HTTP 201', function () {",
-                  "  pm.response.to.have.status(201);",
-                  "});"
+                  "pm.test('enrolment submission returns HTTP 202', function () {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().status).to.eql('submitted');",
+                  "  pm.expect(pm.response.json().job_id).to.be.a('string').and.not.empty;",
+                  "});",
+                  "if (pm.response.code === 202) {",
+                  "  pm.collectionVariables.set('jobId', pm.response.json().job_id);",
+                  "  pm.collectionVariables.set('enrolmentJobId', pm.response.json().job_id);",
+                  "}"
                 ]
               }
             }
@@ -176,7 +182,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"grades\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"Mathematics\",\n              \"gender_assessment\": [\n                {\n                  \"gender\": \"Male\",\n                  \"assessed_student_count\": 30,\n                  \"pre_assessment_score\": 42.5,\n                  \"post_assessment_score\": 68.75,\n                  \"learning_improvement_percentage\": 61.76,\n                  \"time_usage_minutes\": 120,\n                  \"pre_assessment_date\": \"2026-07-10\",\n                  \"post_assessment_date\": \"2026-10-10\"\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"grades\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"{{subjectCode}}\",\n              \"gender_assessment\": [\n                {\n                  \"gender\": \"Male\",\n                  \"assessed_student_count\": 30,\n                  \"pre_assessment_score\": 42.5,\n                  \"post_assessment_score\": 68.75,\n                  \"learning_improvement_percentage\": 61.76,\n                  \"time_usage_minutes\": 120,\n                  \"pre_assessment_date\": \"2026-07-10\",\n                  \"post_assessment_date\": \"2026-10-10\"\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -194,7 +200,7 @@
                 "assessment"
               ]
             },
-            "description": "Ingests assessment records. The matching programme, enrolment snapshot, stateCode, and configured score bounds must allow the submitted data."
+            "description": "Validates and queues assessment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. Matching enrolment is not required."
           },
           "event": [
             {
@@ -202,8 +208,59 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Assessment ingestion returns HTTP 201', function () {",
-                  "  pm.response.to.have.status(201);",
+                  "pm.test('assessment submission returns HTTP 202', function () {",
+                  "  pm.response.to.have.status(202);",
+                  "  pm.expect(pm.response.json().status).to.eql('submitted');",
+                  "  pm.expect(pm.response.json().job_id).to.be.a('string').and.not.empty;",
+                  "});",
+                  "if (pm.response.code === 202) {",
+                  "  pm.collectionVariables.set('jobId', pm.response.json().job_id);",
+                  "  pm.collectionVariables.set('assessmentJobId', pm.response.json().job_id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PAL submission status",
+      "item": [
+        {
+          "name": "Get submission status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/{{apiPrefix}}/pal/submissions/{{jobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "{{apiPrefix}}",
+                "pal",
+                "submissions",
+                "{{jobId}}"
+              ]
+            },
+            "description": "Poll the most recently submitted job (or set jobId to enrolmentJobId or assessmentJobId). Returns job_id, type (enrolment or assessment), status, created_at and completed_at. Status is created, retry, active, completed, failed, cancelled or expired; failed and expired also include error.code (INGESTION_FAILED or INGESTION_EXPIRED). Only jobs in the authenticated state are visible; others return 404. completed confirms all batches; failed or expired can mean partial writes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Submission status returns HTTP 200 with job details', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.job_id).to.eql(pm.collectionVariables.get('jobId'));",
+                  "  pm.expect(body.type).to.be.oneOf(['enrolment', 'assessment']);",
+                  "  pm.expect(body.status).to.be.oneOf(['created', 'retry', 'active', 'completed', 'failed', 'cancelled', 'expired']);",
+                  "  pm.expect(body).to.have.property('created_at');",
+                  "  pm.expect(body).to.have.property('completed_at');",
+                  "  if (body.status === 'failed') pm.expect(body.error.code).to.eql('INGESTION_FAILED');",
+                  "  if (body.status === 'expired') pm.expect(body.error.code).to.eql('INGESTION_EXPIRED');",
                   "});"
                 ]
               }
@@ -241,6 +298,31 @@
     },
     {
       "key": "palProgramId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mediumCode",
+      "value": "HI",
+      "type": "string"
+    },
+    {
+      "key": "subjectCode",
+      "value": "MATH",
+      "type": "string"
+    },
+    {
+      "key": "jobId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "enrolmentJobId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assessmentJobId",
       "value": "",
       "type": "string"
     }

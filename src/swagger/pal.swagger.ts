@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiAcceptedResponse,
   ApiBearerAuth,
   ApiBody,
   ApiConflictResponse,
@@ -63,12 +64,12 @@ export function ApiRegisterPalProgramme() {
             academic_year: '2026-27',
             pal_application_name: 'Learning App',
             pal_platform_medium: 'Mobile Application',
-            pal_medium_of_instructions: ['Hindi', 'English'],
+            pal_medium_of_instructions: ['HI', 'EN'],
             integration_mechanism: 'API',
             technical_architecture:
               'Cloud-based application with REST API integration',
             grades_covered: ['2', '3'],
-            pal_subjects_covered: ['Mathematics', 'English'],
+            pal_subjects_covered: ['MATH', 'ENG'],
             teacher_dashboard_availability: true,
           },
         },
@@ -106,9 +107,9 @@ export function ApiIngestPalEnrolment() {
   return applyDecorators(
     protectedEndpointResponses(),
     ApiOperation({
-      summary: 'Insert or update student and teacher enrolment data',
+      summary: 'Submit student and teacher enrolment data',
       description:
-        'Teachers match by programme and school; students match by programme, school, grade, subject, and gender. Counts are replaced, omitted rows are retained, and new keys are inserted. A reference can be reused for the same programme, but not another programme. Returns HTTP 201 for both inserts and updates.',
+        'Validates synchronously and queues the submission for background processing. Poll GET /pal/submissions/{jobId} for its result. The subject field contains a subject master code.',
     }),
     ApiBody({
       type: CreateEnrolmentDto,
@@ -131,7 +132,7 @@ export function ApiIngestPalEnrolment() {
                     grade: '2',
                     subjects: [
                       {
-                        subject: 'Mathematics',
+                        subject: 'MATH',
                         gender_wise: [
                           { gender: 'Male', student_count: 30 },
                           { gender: 'Female', student_count: 28 },
@@ -147,20 +148,11 @@ export function ApiIngestPalEnrolment() {
         },
       },
     }),
-    ApiCreatedResponse({
+    ApiAcceptedResponse({
       schema: {
         example: {
-          status: 'success',
-          message: 'Student and teacher enrolment data ingested successfully',
-          data: {
-            pal_program_id: 'PAL2026-001',
-            submission_reference: 'ENR-2026-0001',
-            total_schools_received: 1,
-            total_teacher_records_inserted: 1,
-            total_teacher_records_updated: 0,
-            total_student_records_inserted: 3,
-            total_student_records_updated: 0,
-          },
+          status: 'submitted',
+          job_id: '3da46cb2-879e-4e8d-a22e-5551e987a7ab',
         },
       },
     }),
@@ -189,9 +181,9 @@ export function ApiIngestPalAssessment() {
   return applyDecorators(
     protectedEndpointResponses(),
     ApiOperation({
-      summary: 'Ingest student assessment data',
+      summary: 'Submit student assessment data',
       description:
-        'Matching programme/school/grade/subject/gender facts are updated in place. No submission_reference is accepted or returned. pre_assessment_score, post_assessment_score, time_usage_minutes, pre_assessment_date, and post_assessment_date may be omitted, null, or blank strings (including whitespace). Empty values are stored as NULL and clear existing values on matching records. Supplied values remain validated; date order is checked when both dates are present.',
+        'Validates synchronously and queues background processing. Poll GET /pal/submissions/{jobId} for its result. Student enrolment is not required. The subject field contains a subject master code. Optional score, usage and date fields may be omitted, null or blank.',
     }),
     ApiBody({
       type: CreateAssessmentDto,
@@ -208,7 +200,7 @@ export function ApiIngestPalAssessment() {
                     grade: '2',
                     subjects: [
                       {
-                        subject: 'Mathematics',
+                        subject: 'MATH',
                         gender_assessment: [
                           {
                             gender: 'Male',
@@ -231,17 +223,11 @@ export function ApiIngestPalAssessment() {
         },
       },
     }),
-    ApiCreatedResponse({
+    ApiAcceptedResponse({
       schema: {
         example: {
-          status: 'success',
-          message: 'Student assessment data ingested successfully',
-          data: {
-            pal_program_id: 'PAL2026-001',
-            total_schools_received: 1,
-            total_assessment_records_inserted: 1,
-            total_assessment_records_updated: 0,
-          },
+          status: 'submitted',
+          job_id: '3da46cb2-879e-4e8d-a22e-5551e987a7ab',
         },
       },
     }),

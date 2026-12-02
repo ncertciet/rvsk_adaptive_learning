@@ -14,16 +14,21 @@ import {
   AssessmentFact,
   EnrolmentSubmission,
   PalProgram,
+  PalMedium,
+  PalSubject,
   StudentEnrolment,
   TeacherEnrolment,
 } from '../src/database/entities';
 import { PalEnrolmentService } from '../src/pal-enrolment/pal-enrolment.service';
 import { PalAssessmentService } from '../src/pal-assessment/pal-assessment.service';
+import { IngestionService } from '../src/ingestion/ingestion.service';
 import { CreatePalSchema1796500000000 } from '../src/database/migrations/1796500000000-CreatePalSchema';
 
 const testDatabase = process.env.TEST_DB_DATABASE;
 const runDatabaseTests = Boolean(testDatabase?.endsWith('_test'));
 const describeWithDatabase = runDatabaseTests ? describe : describe.skip;
+
+jest.setTimeout(60_000);
 
 describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
   let app: INestApplication;
@@ -31,7 +36,24 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
   let programId: string;
   let academicYearCode: string;
   let enrolmentReference: string;
+  let mathCode: string;
+  let englishCode: string;
+  let hindiCode: string;
   const extraProgramIds: string[] = [];
+  async function waitForJob(response: { body: unknown }): Promise<void> {
+    const { job_id } = response.body as { job_id: string };
+    const queue = app.get(IngestionService);
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) {
+      const job = await queue.getStatus(job_id, '99');
+      if (job.status === 'completed') return;
+      if (job.status === 'failed' || job.status === 'cancelled') {
+        throw new Error(`Ingestion job ended with ${job.status}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error('Ingestion job did not complete');
+  }
   const enrolmentRequest = () => ({
     pal_program_id: programId,
     state_code: '99',
@@ -49,7 +71,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
             grade: '2',
             subjects: [
               {
-                subject: 'Mathematics',
+                subject: mathCode,
                 gender_wise: [
                   { gender: 'Male', student_count: 2 },
                   { gender: 'Female', student_count: 1 },
@@ -108,6 +130,9 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     await dataSource.runMigrations();
 
     const suffix = randomUUID().replaceAll('-', '').slice(0, 10);
+    mathCode = `MATH_${suffix}`;
+    englishCode = `ENG_${suffix}`;
+    hindiCode = `HI_${suffix}`;
     const yearSuffix = String(Math.floor(Math.random() * 100)).padStart(2, '0');
     academicYearCode = `2099-${yearSuffix}`;
     enrolmentReference = `ENR-E2E-${suffix}`;
@@ -118,6 +143,14 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       academic_year_name: academicYearCode,
       is_active: true,
     });
+    await dataSource.getRepository(PalMedium).insert([
+      { medium_code: englishCode, medium_name: `English ${suffix}` },
+      { medium_code: hindiCode, medium_name: `Hindi ${suffix}` },
+    ]);
+    await dataSource.getRepository(PalSubject).insert([
+      { subject_code: mathCode, subject_name: `Mathematics ${suffix}` },
+      { subject_code: englishCode, subject_name: `English ${suffix}` },
+    ]);
 
     const registration = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/programs')
@@ -127,11 +160,11 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         academic_year: academicYearCode,
         pal_application_name: 'E2E App',
         pal_platform_medium: 'Mobile',
-        pal_medium_of_instructions: ['English', 'Hindi'],
+        pal_medium_of_instructions: [englishCode, hindiCode],
         integration_mechanism: 'API',
         technical_architecture: 'Test',
         grades_covered: ['2', '3'],
-        pal_subjects_covered: ['Mathematics', 'English'],
+        pal_subjects_covered: [mathCode, englishCode],
         teacher_dashboard_availability: true,
       })
       .expect(201);
@@ -150,6 +183,10 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         await dataSource
           .getRepository(EnrolmentSubmission)
           .delete({ pal_program_id: id });
+        await dataSource.query(
+          `DELETE FROM "${getDatabaseSchema(process.env.DB_SCHEMA)}".pal_enrolment_reference WHERE pal_program_id = $1`,
+          [id],
+        );
         await dataSource
           .getRepository(PalProgram)
           .delete({ pal_program_id: id });
@@ -157,6 +194,12 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       await dataSource
         .getRepository(AcademicYear)
         .delete({ academic_year_code: academicYearCode });
+      await dataSource
+        .getRepository(PalSubject)
+        .delete([mathCode, englishCode]);
+      await dataSource
+        .getRepository(PalMedium)
+        .delete([englishCode, hindiCode]);
     }
     await app?.close();
   }, 30_000);
@@ -181,39 +224,23 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const program = await dataSource.getRepository(PalProgram).findOneByOrFail({
       pal_program_id: programId,
     });
-    expect(program.pal_medium_of_instructions).toEqual(['English', 'Hindi']);
+    expect(program.pal_medium_of_instructions).toEqual([
+      englishCode,
+      hindiCode,
+    ]);
   });
 
   it('inserts enrolment once and updates matching rows when the reference is reused', async () => {
     const response = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/enrolment')
       .send(enrolmentRequest())
-      .expect(201);
-
-    const responseBody = response.body as {
-      data: Record<string, unknown>;
-    };
-    expect(responseBody.data).toMatchObject({
-      pal_program_id: programId,
-      submission_reference: enrolmentReference,
-      total_schools_received: 1,
-      total_teacher_records_inserted: 1,
-      total_teacher_records_updated: 0,
-      total_student_records_inserted: 3,
-      total_student_records_updated: 0,
-    });
+      .expect(202);
+    await waitForJob(response);
     const repeated = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/enrolment')
       .send(enrolmentRequest())
-      .expect(201);
-    expect(
-      (repeated.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_teacher_records_inserted: 0,
-      total_teacher_records_updated: 1,
-      total_student_records_inserted: 0,
-      total_student_records_updated: 3,
-    });
+      .expect(202);
+    await waitForJob(repeated);
     expect(
       await dataSource
         .getRepository(TeacherEnrolment)
@@ -239,7 +266,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     });
     const beforeStudent = await students.findOneByOrFail({
       pal_program_id: programId,
-      subject: 'Mathematics',
+      subject: mathCode,
       gender: 'Male',
     });
     const body = enrolmentRequest();
@@ -250,26 +277,19 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     };
     body.schools[0].student_enrolment[0].subjects = [
       {
-        subject: 'Mathematics',
+        subject: mathCode,
         gender_wise: [{ gender: 'Male', student_count: 4 }],
       },
       {
-        subject: 'English',
+        subject: englishCode,
         gender_wise: [{ gender: 'Male', student_count: 6 }],
       },
     ];
     const response = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/enrolment')
       .send(body)
-      .expect(201);
-    expect(
-      (response.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_teacher_records_inserted: 0,
-      total_teacher_records_updated: 1,
-      total_student_records_inserted: 1,
-      total_student_records_updated: 1,
-    });
+      .expect(202);
+    await waitForJob(response);
     const afterTeacher = await teachers.findOneByOrFail({
       pal_program_id: programId,
     });
@@ -280,7 +300,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     });
     const afterStudent = await students.findOneByOrFail({
       pal_program_id: programId,
-      subject: 'Mathematics',
+      subject: mathCode,
       gender: 'Male',
     });
     expect(afterStudent).toMatchObject({
@@ -292,7 +312,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     expect(
       await students.findOneByOrFail({
         pal_program_id: programId,
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Female',
       }),
     ).toMatchObject({ student_count: 1 });
@@ -303,7 +323,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     body.submission_reference += '-PARTIAL';
     body.schools[0].student_enrolment[0].subjects = [
       {
-        subject: 'English',
+        subject: englishCode,
         gender_wise: [
           { gender: 'Male', student_count: 5 },
           { gender: 'Female', student_count: 2 },
@@ -313,15 +333,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const response = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/enrolment')
       .send(body)
-      .expect(201);
-    expect(
-      (response.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_teacher_records_inserted: 0,
-      total_teacher_records_updated: 1,
-      total_student_records_inserted: 1,
-      total_student_records_updated: 1,
-    });
+      .expect(202);
+    await waitForJob(response);
     expect(
       await dataSource
         .getRepository(StudentEnrolment)
@@ -343,21 +356,14 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const response = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/enrolment')
       .send(body)
-      .expect(201);
-    expect(
-      (response.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_teacher_records_inserted: 1,
-      total_teacher_records_updated: 1,
-      total_student_records_inserted: 2,
-      total_student_records_updated: 0,
-    });
+      .expect(202);
+    await waitForJob(response);
     expect(
       await dataSource.getRepository(StudentEnrolment).findOneByOrFail({
         pal_program_id: programId,
         udise_code: '99010100101',
         grade: '2',
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Male',
       }),
     ).toMatchObject({ student_count: 4 });
@@ -372,11 +378,11 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         academic_year: academicYearCode,
         pal_application_name: 'E2E App',
         pal_platform_medium: 'Mobile',
-        pal_medium_of_instructions: ['English'],
+        pal_medium_of_instructions: [englishCode],
         integration_mechanism: 'API',
         technical_architecture: 'Test',
         grades_covered: ['2'],
-        pal_subjects_covered: ['Mathematics'],
+        pal_subjects_covered: [mathCode],
         teacher_dashboard_availability: true,
       })
       .expect(201);
@@ -395,10 +401,11 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         .countBy({ pal_program_id: otherId }),
     ).toBe(0);
     body.submission_reference += '-OTHER';
-    await request(app.getHttpServer() as App)
+    const accepted = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/enrolment')
       .send(body)
-      .expect(201);
+      .expect(202);
+    await waitForJob(accepted);
     expect(
       await dataSource.getRepository(StudentEnrolment).findOneByOrFail({
         pal_program_id: otherId,
@@ -410,7 +417,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         pal_program_id: programId,
         udise_code: '99010100101',
         grade: '2',
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Male',
       }),
     ).toMatchObject({ student_count: 4 });
@@ -423,7 +430,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       grade: '3',
       subjects: [
         {
-          subject: 'English',
+          subject: englishCode,
           gender_wise: [{ gender: 'Male', student_count: 7 }],
         },
       ],
@@ -435,26 +442,10 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         request(app.getHttpServer() as App)
           .post('/api/v1/pal/enrolment')
           .send(payload)
-          .expect(201),
+          .expect(202),
       ),
     );
-    const results = responses.map(
-      (response) =>
-        (
-          response.body as {
-            data: {
-              total_student_records_inserted: number;
-              total_student_records_updated: number;
-            };
-          }
-        ).data,
-    );
-    expect(
-      results.map((result) => result.total_student_records_inserted).sort(),
-    ).toEqual([0, 1]);
-    expect(
-      results.map((result) => result.total_student_records_updated).sort(),
-    ).toEqual([0, 1]);
+    await Promise.all(responses.map(waitForJob));
     expect(
       await dataSource
         .getRepository(EnrolmentSubmission)
@@ -463,7 +454,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const rows = await dataSource.getRepository(StudentEnrolment).findBy({
       pal_program_id: programId,
       grade: '3',
-      subject: 'English',
+      subject: englishCode,
       gender: 'Male',
     });
     expect(rows).toHaveLength(1);
@@ -501,7 +492,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         pal_program_id: programId,
         udise_code: '99010100101',
         grade: '2',
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Male',
       }),
     ).toMatchObject({ student_count: 4 });
@@ -519,7 +510,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
               grade: '2',
               subjects: [
                 {
-                  subject: 'Mathematics',
+                  subject: mathCode,
                   gender_assessment: [
                     {
                       gender: 'Male',
@@ -534,7 +525,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
                   ],
                 },
                 {
-                  subject: 'English',
+                  subject: englishCode,
                   gender_assessment: [
                     {
                       gender: 'Male',
@@ -557,28 +548,15 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const response = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
       .send(body)
-      .expect(201);
-    const responseBody = response.body as {
-      data: { total_assessment_records_inserted: number };
-    };
-    expect(responseBody.data.total_assessment_records_inserted).toBe(2);
-    expect(responseBody.data).not.toHaveProperty('submission_reference');
+      .expect(202);
+    await waitForJob(response);
+    expect(response.body).not.toHaveProperty('submission_reference');
     const repository = dataSource.getRepository(AssessmentFact);
     const savedFacts = await repository.findBy({ pal_program_id: programId });
 
     await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
       .send({ ...body, submission_reference: 'ASM-OBSOLETE' })
-      .expect(400);
-    expect(await repository.findBy({ pal_program_id: programId })).toEqual(
-      savedFacts,
-    );
-
-    const overCount = structuredClone(body);
-    overCount.schools[0].grades[0].subjects[1].gender_assessment[0].assessed_student_count = 6;
-    await request(app.getHttpServer() as App)
-      .post('/api/v1/pal/assessment')
-      .send(overCount)
       .expect(400);
     expect(await repository.findBy({ pal_program_id: programId })).toEqual(
       savedFacts,
@@ -594,7 +572,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
           grades: [
             {
               ...body.schools[0].grades[0],
-              grade: '3',
+              grade: '4',
             },
           ],
         },
@@ -610,7 +588,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
 
     const before = await repository.findOneByOrFail({
       pal_program_id: programId,
-      subject: 'Mathematics',
+      subject: mathCode,
       gender: 'Male',
     });
     const update = structuredClone(body);
@@ -635,16 +613,11 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const updated = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
       .send(update)
-      .expect(201);
-    expect(
-      (updated.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_assessment_records_inserted: 1,
-      total_assessment_records_updated: 1,
-    });
+      .expect(202);
+    await waitForJob(updated);
     const after = await repository.findOneByOrFail({
       pal_program_id: programId,
-      subject: 'Mathematics',
+      subject: mathCode,
       gender: 'Male',
     });
     expect(after.assessment_fact_id).toBe(before.assessment_fact_id);
@@ -660,31 +633,26 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     expect(
       await repository.countBy({
         pal_program_id: programId,
-        subject: 'English',
+        subject: englishCode,
       }),
     ).toBe(1);
 
     const repeat = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
       .send(update)
-      .expect(201);
-    expect(
-      (repeat.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_assessment_records_inserted: 0,
-      total_assessment_records_updated: 2,
-    });
+      .expect(202);
+    await waitForJob(repeat);
     expect(
       await repository.countBy({
         pal_program_id: programId,
         grade: '2',
-        subject: 'Mathematics',
+        subject: mathCode,
       }),
     ).toBe(2);
 
     const beforeInvalidWrite = await repository.findOneByOrFail({
       pal_program_id: programId,
-      subject: 'Mathematics',
+      subject: mathCode,
       gender: 'Male',
     });
     const beforeInvalidFacts = await repository.findBy({
@@ -700,7 +668,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     expect(
       await repository.findOneByOrFail({
         pal_program_id: programId,
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Male',
       }),
     ).toEqual(beforeInvalidWrite);
@@ -720,23 +688,19 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const distinctResult = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
       .send(distinct)
-      .expect(201);
-    expect(
-      (distinctResult.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_assessment_records_inserted: 2,
-      total_assessment_records_updated: 0,
-    });
+      .expect(202);
+    await waitForJob(distinctResult);
 
     const other = structuredClone(body);
     other.pal_program_id = extraProgramIds[0];
     other.schools[0].grades[0].subjects = [
       other.schools[0].grades[0].subjects[0],
     ];
-    await request(app.getHttpServer() as App)
+    const otherResult = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
       .send(other)
-      .expect(201);
+      .expect(202);
+    await waitForJob(otherResult);
     expect(
       await repository.countBy({ pal_program_id: other.pal_program_id }),
     ).toBe(1);
@@ -750,7 +714,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         pal_program_id: programId,
         udise_code: '99010100101',
         grade: '2',
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Male',
       }),
     ).toEqual(beforeInvalidWrite);
@@ -768,25 +732,14 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         request(app.getHttpServer() as App)
           .post('/api/v1/pal/assessment')
           .send(payload)
-          .expect(201),
+          .expect(202),
       ),
     );
-    expect(
-      responses
-        .map(
-          (response) =>
-            (
-              response.body as {
-                data: { total_assessment_records_inserted: number };
-              }
-            ).data.total_assessment_records_inserted,
-        )
-        .sort(),
-    ).toEqual([0, 1]);
+    await Promise.all(responses.map(waitForJob));
     expect(
       await repository.countBy({
         pal_program_id: programId,
-        subject: 'Mathematics',
+        subject: mathCode,
         gender: 'Other',
       }),
     ).toBe(1);
@@ -821,7 +774,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
               grade: '2',
               subjects: [
                 {
-                  subject: 'English',
+                  subject: englishCode,
                   gender_assessment: [
                     {
                       gender: 'Female',
@@ -841,42 +794,38 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       request(app.getHttpServer() as App)
         .post('/api/v1/pal/assessment')
         .send(payload(fields));
+    const accept = async (fields: Record<string, unknown>) =>
+      waitForJob(await post(fields).expect(202));
     const repository = dataSource.getRepository(AssessmentFact);
     const scope = {
       pal_program_id: programId,
       udise_code: '99010100101',
       grade: '2',
-      subject: 'English',
+      subject: englishCode,
       gender: 'Female',
     };
 
-    const response = await post(emptyFields).expect(201);
-    expect(
-      (response.body as { data: Record<string, unknown> }).data,
-    ).toMatchObject({
-      total_assessment_records_inserted: 1,
-      total_assessment_records_updated: 0,
-    });
+    await accept(emptyFields);
     const inserted = await repository.findOneByOrFail(scope);
     expect(inserted).toMatchObject(emptyFields);
     for (const empty of [undefined, null, '', ' \t ']) {
-      await post(validFields).expect(201);
-      await post(
+      await accept(validFields);
+      await accept(
         Object.fromEntries(optionalFields.map((field) => [field, empty])),
-      ).expect(201);
+      );
       expect(await repository.findOneByOrFail(scope)).toMatchObject({
         ...emptyFields,
         assessment_fact_id: inserted.assessment_fact_id,
       });
     }
 
-    await post({
+    await accept({
       pre_assessment_score: null,
       post_assessment_score: 60,
       time_usage_minutes: 0,
       pre_assessment_date: '2026-07-10',
       post_assessment_date: null,
-    }).expect(201);
+    });
     const beforeInvalid = await repository.findOneByOrFail(scope);
     expect(beforeInvalid).toMatchObject({
       pre_assessment_score: null,
@@ -902,12 +851,12 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       await post(fields).expect(400);
       expect(await repository.findOneByOrFail(scope)).toEqual(beforeInvalid);
     }
-    await post({
+    await accept({
       pre_assessment_score: 40,
       post_assessment_score: null,
       pre_assessment_date: null,
       post_assessment_date: '2026-10-10',
-    }).expect(201);
+    });
     expect(await repository.findOneByOrFail(scope)).toMatchObject({
       post_assessment_score: null,
       time_usage_minutes: null,

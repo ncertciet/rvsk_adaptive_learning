@@ -4,6 +4,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { json } from 'express';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { flattenValidationErrors } from './common/request-validation';
 import { DEFAULT_API_PREFIX } from './config/environment';
@@ -12,6 +13,10 @@ export function configureHttpApp(
   app: INestApplication,
   apiPrefix = DEFAULT_API_PREFIX,
 ): void {
+  const ingestionJsonParser = json({ limit: '200mb' });
+  app.use(`/${apiPrefix}/pal/enrolment`, ingestionJsonParser);
+  app.use(`/${apiPrefix}/pal/assessment`, ingestionJsonParser);
+  app.use(json());
   app.setGlobalPrefix(apiPrefix);
   app.useGlobalPipes(
     new ValidationPipe({

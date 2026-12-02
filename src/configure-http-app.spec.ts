@@ -15,6 +15,7 @@ describe('configureHttpApp', () => {
 
   it('configures validation and publishes the Swagger document', async () => {
     const app = {
+      use: jest.fn(),
       setGlobalPrefix: jest.fn(),
       useGlobalPipes: jest.fn((...pipes: PipeTransform[]) => {
         registeredPipes.push(...pipes);

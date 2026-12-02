@@ -11,7 +11,6 @@ import {
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
-  StudentEnrolment,
 } from '../database/entities';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 
@@ -65,7 +64,10 @@ export class PalAssessmentService {
     private readonly config: ConfigService,
   ) {}
 
-  async ingest(dto: CreateAssessmentDto) {
+  async ingest(
+    dto: CreateAssessmentDto,
+    options?: { manager?: EntityManager; validateOnly?: boolean },
+  ) {
     const minScoreRaw = this.config.get<string>('ASSESSMENT_SCORE_MIN');
     const maxScoreRaw = this.config.get<string>('ASSESSMENT_SCORE_MAX');
     if (minScoreRaw === undefined || maxScoreRaw === undefined) {
@@ -76,7 +78,7 @@ export class PalAssessmentService {
     const minScore = Number(minScoreRaw);
     const maxScore = Number(maxScoreRaw);
 
-    return this.dataSource.transaction(async (manager) => {
+    const execute = async (manager: EntityManager) => {
       const { grades, subjects } = await validateProgramme(
         manager,
         dto.pal_program_id,
@@ -183,23 +185,8 @@ export class PalAssessmentService {
         }
       }
 
-      const eligibility = await this.getCurrentEnrolmentEligibility(
-        manager,
-        dto.pal_program_id,
-      );
-      for (const fact of facts) {
-        const key = factKey(fact);
-        const eligibleCount = eligibility.get(key);
-        if (eligibleCount === undefined) {
-          throw new BadRequestException(
-            `No matching student enrolment found for ${key}`,
-          );
-        }
-        if (fact.assessed_student_count > eligibleCount) {
-          throw new BadRequestException(
-            `assessed_student_count exceeds eligible enrolment for ${key}`,
-          );
-        }
+      if (options?.validateOnly) {
+        return;
       }
 
       const assessmentFacts = facts.map((fact) => ({
@@ -241,22 +228,9 @@ export class PalAssessmentService {
           total_assessment_records_updated: updated,
         },
       };
-    });
-  }
-
-  private async getCurrentEnrolmentEligibility(
-    manager: EntityManager,
-    palProgramId: string,
-  ): Promise<Map<string, number>> {
-    const rows = await manager.getRepository(StudentEnrolment).findBy({
-      pal_program_id: palProgramId,
-    });
-    if (rows.length === 0) {
-      throw new BadRequestException(
-        'Assessment requires an existing student enrolment submission',
-      );
-    }
-
-    return new Map(rows.map((row) => [factKey(row), row.student_count]));
+    };
+    return options?.manager
+      ? execute(options.manager)
+      : this.dataSource.transaction(execute);
   }
 }
