@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "3da46cb2-879e-4e8d-a22e-5551e987a7ab",
     "name": "RVSK Adaptive Learning API",
-    "description": "Health and PAL API requests. Configure baseUrl, apiPrefix, bearerToken, stateCode, academicYear, mediumCode and subjectCode. Provision the selected codes in the masters first. Register a programme, submit enrolment or assessment, then check its job status. Assessment does not require enrolment. Configure assessment score bounds before use.",
+    "description": "Health and PAL API requests. Configure baseUrl, apiPrefix, bearerToken, stateCode, academicYear, mediumCode, mediumCode2, subjectCode and subjectCode2. Provision the selected codes in the masters first. Register a programme, submit enrolment or assessment, then check its job status. Assessment does not require enrolment. Configure assessment score bounds before use.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -68,7 +68,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": \"Mobile Application\",\n  \"pal_medium_of_instructions\": [\n    \"{{mediumCode}}\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"{{subjectCode}}\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
+              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": \"Mobile Application\",\n  \"pal_medium_of_instructions\": [\n    \"{{mediumCode}}\",\n    \"{{mediumCode2}}\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"{{subjectCode}}\",\n    \"{{subjectCode2}}\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -86,7 +86,7 @@
                 "programs"
               ]
             },
-            "description": "Registers a PAL programme. On HTTP 201, saves the returned pal_program_id as a collection variable for the enrolment and assessment requests."
+            "description": "Registers a PAL programme covering two mediums (mediumCode, mediumCode2) and two subjects (subjectCode, subjectCode2). Every code must exist in its master and appear only once. On HTTP 201, saves the returned pal_program_id as a collection variable for the enrolment and assessment requests."
           },
           "event": [
             {
@@ -125,7 +125,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"submission_reference\": \"ENR-{{$guid}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"teacher_enrolment\": {\n        \"total_pal_enrolled_teachers\": 25,\n        \"teacher_training_enrolled\": 20,\n        \"teacher_training_trained\": 18\n      },\n      \"student_enrolment\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"{{subjectCode}}\",\n              \"gender_wise\": [\n                {\n                  \"gender\": \"Male\",\n                  \"student_count\": 30\n                },\n                {\n                  \"gender\": \"Female\",\n                  \"student_count\": 28\n                },\n                {\n                  \"gender\": \"Other\",\n                  \"student_count\": 2\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"submission_reference\": \"ENR-{{$guid}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"teacher_enrolment\": {\n        \"total_pal_enrolled_teachers\": 25,\n        \"teacher_training_enrolled\": 20,\n        \"teacher_training_trained\": 18\n      },\n      \"student_enrolment\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"{{subjectCode}}\",\n              \"gender_wise\": [\n                {\n                  \"gender\": \"Male\",\n                  \"student_count\": 30\n                },\n                {\n                  \"gender\": \"Female\",\n                  \"student_count\": 28\n                },\n                {\n                  \"gender\": \"Other\",\n                  \"student_count\": 2\n                }\n              ]\n            },\n            {\n              \"subject\": \"{{subjectCode2}}\",\n              \"gender_wise\": [\n                {\n                  \"gender\": \"Male\",\n                  \"student_count\": 26\n                },\n                {\n                  \"gender\": \"Female\",\n                  \"student_count\": 31\n                },\n                {\n                  \"gender\": \"Other\",\n                  \"student_count\": 1\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -182,7 +182,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"grades\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"{{subjectCode}}\",\n              \"gender_assessment\": [\n                {\n                  \"gender\": \"Male\",\n                  \"assessed_student_count\": 30,\n                  \"pre_assessment_score\": 42.5,\n                  \"post_assessment_score\": 68.75,\n                  \"learning_improvement_percentage\": 61.76,\n                  \"time_usage_minutes\": 120,\n                  \"pre_assessment_date\": \"2026-07-10\",\n                  \"post_assessment_date\": \"2026-10-10\"\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "raw": "{\n  \"pal_program_id\": \"{{palProgramId}}\",\n  \"state_code\": \"{{stateCode}}\",\n  \"schools\": [\n    {\n      \"udise_code\": \"07010100101\",\n      \"grades\": [\n        {\n          \"grade\": \"2\",\n          \"subjects\": [\n            {\n              \"subject\": \"{{subjectCode}}\",\n              \"gender_assessment\": [\n                {\n                  \"gender\": \"Male\",\n                  \"assessed_student_count\": 30,\n                  \"pre_assessment_score\": 42.5,\n                  \"post_assessment_score\": 68.75,\n                  \"learning_improvement_percentage\": 61.76,\n                  \"time_usage_minutes\": 120,\n                  \"pre_assessment_date\": \"2026-07-10\",\n                  \"post_assessment_date\": \"2026-10-10\"\n                }\n              ]\n            },\n            {\n              \"subject\": \"{{subjectCode2}}\",\n              \"gender_assessment\": [\n                {\n                  \"gender\": \"Male\",\n                  \"assessed_student_count\": 28,\n                  \"pre_assessment_score\": 38,\n                  \"post_assessment_score\": 61.5,\n                  \"learning_improvement_percentage\": 61.84,\n                  \"time_usage_minutes\": 120,\n                  \"pre_assessment_date\": \"2026-07-10\",\n                  \"post_assessment_date\": \"2026-10-10\"\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -303,12 +303,22 @@
     },
     {
       "key": "mediumCode",
-      "value": "HI",
+      "value": "HIN",
+      "type": "string"
+    },
+    {
+      "key": "mediumCode2",
+      "value": "ENG",
       "type": "string"
     },
     {
       "key": "subjectCode",
       "value": "MATH",
+      "type": "string"
+    },
+    {
+      "key": "subjectCode2",
+      "value": "ENG",
       "type": "string"
     },
     {
