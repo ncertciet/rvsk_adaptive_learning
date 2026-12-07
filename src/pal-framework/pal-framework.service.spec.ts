@@ -3,14 +3,13 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   AcademicYear,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
-  PalMedium,
-  PalSubject,
 } from '../database/entities';
 import { PalFrameworkService } from './pal-framework.service';
 
@@ -32,6 +31,9 @@ describe('PalFrameworkService', () => {
   let repositories: Map<unknown, Record<string, unknown>>;
   let transaction: jest.Mock;
   let query: jest.Mock;
+  let sequence: jest.Mock;
+  let mediumCodes: string[];
+  let subjectCodes: string[];
   let manager: { getRepository: jest.Mock; query: jest.Mock };
   let programRepository: Record<string, unknown>;
   let gradeRepository: Record<string, unknown>;
@@ -57,30 +59,19 @@ describe('PalFrameworkService', () => {
       [PalProgram, programRepository],
       [PalProgramGrade, gradeRepository],
       [PalProgramSubject, subjectRepository],
-      [
-        PalMedium,
-        {
-          findBy: jest
-            .fn()
-            .mockResolvedValue([
-              { medium_code: 'Hindi' },
-              { medium_code: 'English' },
-            ]),
-        },
-      ],
-      [
-        PalSubject,
-        {
-          findBy: jest
-            .fn()
-            .mockResolvedValue([
-              { subject_code: 'Maths' },
-              { subject_code: 'English' },
-            ]),
-        },
-      ],
     ]);
-    query = jest.fn().mockResolvedValue([{ value: '12' }]);
+    mediumCodes = ['Hindi', 'English'];
+    subjectCodes = ['Maths', 'English'];
+    sequence = jest.fn().mockResolvedValue([{ value: '12' }]);
+    query = jest.fn((sql: string, parameters: unknown[]) => {
+      if (sql.includes('"rvsk_masters".medium_master')) {
+        return Promise.resolve(mediumCodes.map((code) => ({ code })));
+      }
+      if (sql.includes('"rvsk_masters".subject_master')) {
+        return Promise.resolve(subjectCodes.map((code) => ({ code })));
+      }
+      return sequence(sql, parameters) as Promise<unknown>;
+    });
     manager = {
       getRepository: jest.fn((entity: unknown) => repositories.get(entity)),
       query,
@@ -89,9 +80,10 @@ describe('PalFrameworkService', () => {
       (callback: (manager: EntityManager) => Promise<unknown>) =>
         callback(manager as unknown as EntityManager),
     );
-    service = new PalFrameworkService({
-      transaction,
-    } as unknown as DataSource);
+    service = new PalFrameworkService(
+      { transaction } as unknown as DataSource,
+      { get: () => 'rvsk_masters' } as unknown as ConfigService,
+    );
   });
 
   it('creates a programme and its grade and subject records in one transaction', async () => {
@@ -100,7 +92,7 @@ describe('PalFrameworkService', () => {
       pal_program_id: 'PAL2026-012',
     });
     expect(transaction).toHaveBeenCalledTimes(1);
-    expect(query).toHaveBeenCalledWith(
+    expect(sequence).toHaveBeenCalledWith(
       'SELECT nextval($1::regclass)::text AS value',
       ['"rvsk_adaptive_learning"."pal_program_id_seq"'],
     );
@@ -143,7 +135,7 @@ describe('PalFrameworkService', () => {
     await expect(service.register(dto)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(query).not.toHaveBeenCalled();
+    expect(sequence).not.toHaveBeenCalled();
   });
 
   it('rejects an inactive academic year', async () => {
@@ -157,13 +149,29 @@ describe('PalFrameworkService', () => {
     );
   });
 
-  it('rejects unknown medium and subject codes', async () => {
-    const medium = repositories.get(PalMedium)!;
-    (medium.findBy as jest.Mock).mockResolvedValueOnce([]);
+  it('looks up active medium and subject codes in the shared master schema', async () => {
+    await service.register(dto);
+    expect(query).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /FROM "rvsk_masters"\.medium_master[\s\S]*is_active = true/,
+      ),
+      [['Hindi', 'English']],
+    );
+    expect(query).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /FROM "rvsk_masters"\.subject_master[\s\S]*is_active = true/,
+      ),
+      [['Maths', 'English']],
+    );
+  });
+
+  it('rejects unknown or inactive medium and subject codes', async () => {
+    mediumCodes = ['Hindi'];
     await expect(service.register(dto)).rejects.toThrow('Invalid medium code');
-    const subject = repositories.get(PalSubject)!;
-    (subject.findBy as jest.Mock).mockResolvedValueOnce([]);
+    mediumCodes = ['Hindi', 'English'];
+    subjectCodes = ['Maths'];
     await expect(service.register(dto)).rejects.toThrow('Invalid subject code');
+    expect(sequence).not.toHaveBeenCalled();
   });
 
   it('rejects a matching programme business key', async () => {
@@ -173,13 +181,13 @@ describe('PalFrameworkService', () => {
     await expect(service.register(dto)).rejects.toBeInstanceOf(
       ConflictException,
     );
-    expect(query).not.toHaveBeenCalled();
+    expect(sequence).not.toHaveBeenCalled();
   });
 
   it.each(['0', '-1', 'invalid', '9007199254740992'])(
     'rejects invalid programme sequence values (%s)',
     async (value) => {
-      query.mockResolvedValue([{ value }]);
+      sequence.mockResolvedValue([{ value }]);
       await expect(service.register(dto)).rejects.toThrow(
         'PAL programme identifier sequence is unavailable',
       );
@@ -187,14 +195,14 @@ describe('PalFrameworkService', () => {
   );
 
   it('maps a database unique violation to a conflict', async () => {
-    query.mockRejectedValue({ code: '23505' });
+    sequence.mockRejectedValue({ code: '23505' });
     await expect(service.register(dto)).rejects.toMatchObject({
       response: { message: 'Programme already exists', statusCode: 409 },
     });
   });
 
   it('propagates unrelated database errors', async () => {
-    query.mockRejectedValue(new Error('database unavailable'));
+    sequence.mockRejectedValue(new Error('database unavailable'));
     await expect(service.register(dto)).rejects.toThrow('database unavailable');
   });
 });

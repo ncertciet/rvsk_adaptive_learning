@@ -18,10 +18,12 @@ const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
 export class GenderCountDto {
-  @ApiProperty({ enum: ['Male', 'Female', 'Other'], example: 'Male' })
+  @ApiProperty({ enum: ['Male', 'Female', 'Transgender'], example: 'Male' })
   @Transform(trim)
   @IsString()
-  @Matches(/^(Male|Female|Other)$/)
+  @Matches(/^(Male|Female|Transgender)$/, {
+    message: 'gender must be one of Male, Female or Transgender',
+  })
   gender: string;
 
   @ApiProperty({ example: 30, minimum: 0 })

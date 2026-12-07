@@ -24,17 +24,32 @@ const emptyToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? null : value;
 
 export class GenderAssessmentDto {
-  @ApiProperty({ enum: ['Male', 'Female', 'Other'], example: 'Male' })
+  @ApiProperty({ enum: ['Male', 'Female', 'Transgender'], example: 'Male' })
   @Transform(trim)
   @IsString()
-  @Matches(/^(Male|Female|Other)$/)
+  @Matches(/^(Male|Female|Transgender)$/, {
+    message: 'gender must be one of Male, Female or Transgender',
+  })
   gender: string;
 
-  @ApiProperty({ example: 30, minimum: 0 })
+  @ApiProperty({
+    example: 30,
+    minimum: 0,
+    description: 'Number of students who took the pre-assessment',
+  })
   @IsInt()
   @Min(0)
   @Max(2147483647)
-  assessed_student_count: number;
+  pre_assessed_student_count: number;
+  @ApiProperty({
+    example: 28,
+    minimum: 0,
+    description: 'Number of students who took the post-assessment',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  post_assessed_student_count: number;
 
   @ApiPropertyOptional({ type: Number, example: 42.5, nullable: true })
   @Transform(emptyToNull)

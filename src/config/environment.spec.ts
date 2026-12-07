@@ -110,7 +110,28 @@ describe('validateEnvironment', () => {
     },
   );
 
-  it.each(['PORT', 'DB_PORT', 'DB_POOL_SIZE'])(
+  it('accepts a configured shared master schema', () => {
+    expect(() =>
+      validateEnvironment({ ...config, MASTER_SCHEMA: 'rvsk_masters' }),
+    ).not.toThrow();
+  });
+
+  it.each(['invalid-schema', 'masters;drop', ''])(
+    'rejects an invalid master schema %s at startup',
+    (schema) => {
+      expect(() =>
+        validateEnvironment({ ...config, MASTER_SCHEMA: schema }),
+      ).toThrow(/MASTER_SCHEMA/);
+    },
+  );
+
+  it('accepts a configured number of schools per batch', () => {
+    expect(() =>
+      validateEnvironment({ ...config, SCHOOLS_PER_BATCH: '50' }),
+    ).not.toThrow();
+  });
+
+  it.each(['PORT', 'DB_PORT', 'DB_POOL_SIZE', 'SCHOOLS_PER_BATCH'])(
     'rejects invalid values for %s',
     (key) => {
       for (const value of ['not-a-number', '0', '-1', '1.5', '']) {

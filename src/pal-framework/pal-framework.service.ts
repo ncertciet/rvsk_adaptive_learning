@@ -4,17 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   AcademicYear,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
-  PalMedium,
-  PalSubject,
 } from '../database/entities';
 import { RegisterProgramDto } from './dto/register-program.dto';
-import { getDatabaseSchema } from '../database/database-schema';
+import {
+  getDatabaseSchema,
+  getMasterSchema,
+} from '../database/database-schema';
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -33,7 +35,31 @@ function assertUniqueValues(label: string, values: string[]): void {
 
 @Injectable()
 export class PalFrameworkService {
-  constructor(private readonly dataSource: DataSource) {}
+  private readonly masterSchema: string;
+
+  constructor(
+    private readonly dataSource: DataSource,
+    config: ConfigService,
+  ) {
+    this.masterSchema = getMasterSchema(
+      config.get<string>('MASTER_SCHEMA') ?? undefined,
+    );
+  }
+
+  // Returns the requested codes that exist and are active in a shared master table.
+  private async findActiveCodes(
+    manager: EntityManager,
+    table: 'medium_master' | 'subject_master',
+    column: 'medium_code' | 'subject_code',
+    codes: string[],
+  ): Promise<string[]> {
+    const rows: Array<{ code: string }> = await manager.query(
+      `SELECT ${column} AS code FROM "${this.masterSchema}".${table}
+       WHERE ${column} = ANY($1::varchar[]) AND is_active = true`,
+      [codes],
+    );
+    return rows.map((row) => row.code);
+  }
 
   async register(dto: RegisterProgramDto) {
     assertUniqueValues(
@@ -56,12 +82,18 @@ export class PalFrameworkService {
         }
 
         const [mediums, subjects] = await Promise.all([
-          manager.getRepository(PalMedium).findBy({
-            medium_code: In(dto.pal_medium_of_instructions),
-          }),
-          manager.getRepository(PalSubject).findBy({
-            subject_code: In(dto.pal_subjects_covered),
-          }),
+          this.findActiveCodes(
+            manager,
+            'medium_master',
+            'medium_code',
+            dto.pal_medium_of_instructions,
+          ),
+          this.findActiveCodes(
+            manager,
+            'subject_master',
+            'subject_code',
+            dto.pal_subjects_covered,
+          ),
         ]);
         if (mediums.length !== dto.pal_medium_of_instructions.length) {
           throw new BadRequestException('Invalid medium code');

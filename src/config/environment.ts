@@ -2,7 +2,9 @@ import { ValidationError } from 'class-validator';
 import { plainToInstance, Type } from 'class-transformer';
 import {
   DEFAULT_DATABASE_SCHEMA,
+  DEFAULT_MASTER_SCHEMA,
   getDatabaseSchema,
+  getMasterSchema,
 } from '../database/database-schema';
 import {
   IsBooleanString,
@@ -66,6 +68,9 @@ class EnvironmentVariables {
   @IsString()
   @Matches(/^[a-z_][a-z0-9_]{0,62}$/)
   PGBOSS_SCHEMA = DEFAULT_PGBOSS_SCHEMA;
+  @IsOptional()
+  @IsString()
+  MASTER_SCHEMA = DEFAULT_MASTER_SCHEMA;
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -142,6 +147,7 @@ export function validateEnvironment(
   }
 
   getDatabaseSchema(environment.DB_SCHEMA);
+  getMasterSchema(environment.MASTER_SCHEMA);
 
   const min = environment.ASSESSMENT_SCORE_MIN;
   const max = environment.ASSESSMENT_SCORE_MAX;

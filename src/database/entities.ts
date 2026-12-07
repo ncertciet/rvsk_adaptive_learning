@@ -5,28 +5,9 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryColumn,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-
-@Entity({ name: 'pal_medium_master' })
-export class PalMedium {
-  @PrimaryColumn({ type: 'varchar', length: 100 })
-  medium_code: string;
-
-  @Column({ type: 'varchar', length: 100, unique: true })
-  medium_name: string;
-}
-
-@Entity({ name: 'pal_subject_master' })
-export class PalSubject {
-  @PrimaryColumn({ type: 'varchar', length: 100 })
-  subject_code: string;
-
-  @Column({ type: 'varchar', length: 100, unique: true })
-  subject_name: string;
-}
 
 @Entity({ name: 'pal_academic_year_master' })
 @Index('uq_pal_academic_year_code', ['academic_year_code'], { unique: true })
@@ -294,7 +275,7 @@ export class StudentEnrolment {
   @Column({ type: 'varchar', length: 100 })
   subject: string;
 
-  @Column({ type: 'varchar', length: 10 })
+  @Column({ type: 'varchar', length: 20 })
   gender: string;
 
   @Column({ type: 'integer' })
@@ -336,11 +317,14 @@ export class AssessmentFact {
   @Column({ type: 'varchar', length: 100 })
   subject: string;
 
-  @Column({ type: 'varchar', length: 10 })
+  @Column({ type: 'varchar', length: 20 })
   gender: string;
 
   @Column({ type: 'integer' })
-  assessed_student_count: number;
+  pre_assessed_student_count: number;
+  // NULL only for rows saved before post-assessment counts were collected.
+  @Column({ type: 'integer', nullable: true })
+  post_assessed_student_count: number | null;
 
   @Column({ type: 'numeric', nullable: true })
   pre_assessment_score: number | null;
@@ -369,8 +353,6 @@ export class AssessmentFact {
 
 export const PAL_ENTITIES = [
   AcademicYear,
-  PalMedium,
-  PalSubject,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,

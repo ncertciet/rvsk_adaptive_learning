@@ -136,7 +136,7 @@ export function ApiIngestPalEnrolment() {
                         gender_wise: [
                           { gender: 'Male', student_count: 30 },
                           { gender: 'Female', student_count: 28 },
-                          { gender: 'Other', student_count: 2 },
+                          { gender: 'Transgender', student_count: 2 },
                         ],
                       },
                     ],
@@ -204,7 +204,8 @@ export function ApiIngestPalAssessment() {
                         gender_assessment: [
                           {
                             gender: 'Male',
-                            assessed_student_count: 30,
+                            pre_assessed_student_count: 30,
+                            post_assessed_student_count: 28,
                             pre_assessment_score: 42.5,
                             post_assessment_score: 68.75,
                             learning_improvement_percentage: 61.76,

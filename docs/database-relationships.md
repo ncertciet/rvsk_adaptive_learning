@@ -1,6 +1,6 @@
 # PAL database relationship diagram
 
-This diagram reflects the PAL migrations for the `rvsk_adaptive_learning` schema, including code masters, programme-level enrolment, single-table assessments, and programme medium array storage. Open this file in a Markdown preview that supports Mermaid to render the diagram.
+This diagram reflects the PAL migrations for the `rvsk_adaptive_learning` schema, programme-level enrolment, single-table assessments, and programme medium array storage. Open this file in a Markdown preview that supports Mermaid to render the diagram.
 
 ## Entity-relationship diagram
 
@@ -9,9 +9,6 @@ erDiagram
     pal_academic_year_master ||..o{ pal_program_master : contains
     pal_program_master ||..o{ pal_program_grade : covers
     pal_program_master ||..o{ pal_program_subject : covers
-    pal_subject_master ||..o{ pal_program_subject : identifies
-    pal_subject_master ||..o{ pal_student_enrolment : identifies
-    pal_subject_master ||..o{ pal_assessment_fact : identifies
     pal_program_master ||..o{ pal_enrolment_reference : reserves
     pal_program_master ||..o{ pal_enrolment_submission : receives
     pal_program_master ||..o{ pal_teacher_enrolment : tracks
@@ -29,16 +26,6 @@ erDiagram
         boolean is_active
         timestamptz created_at
         timestamptz updated_at
-    }
-
-    pal_medium_master {
-        varchar medium_code PK
-        varchar medium_name UK
-    }
-
-    pal_subject_master {
-        varchar subject_code PK
-        varchar subject_name UK
     }
 
     pal_program_master {
@@ -121,7 +108,8 @@ erDiagram
         varchar grade
         varchar subject
         varchar gender
-        integer assessed_student_count
+        integer pre_assessed_student_count
+        integer post_assessed_student_count "NULL for rows saved before it was added"
         numeric pre_assessment_score
         numeric post_assessment_score
         numeric learning_improvement_percentage
@@ -149,8 +137,8 @@ erDiagram
 ## How enrolments and assessments relate
 
 - **Nullable assessment fields:** `pre_assessment_score`, `post_assessment_score`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date` allow `NULL`. Omitted, null, or blank API values clear those fields on matching records. Supplied values remain validated.
-- **Programme mediums** are master codes stored in `pal_program_master.pal_medium_of_instructions` as a PostgreSQL `text[]`; the API validates each code against `pal_medium_master`, but there is no array foreign key.
-- **Subjects** in programme coverage, student enrolment, and assessment are codes with foreign keys to `pal_subject_master`.
+- **Programme mediums** are master codes stored in `pal_program_master.pal_medium_of_instructions` as a PostgreSQL `text[]`; the API validates each code against the active rows of `rvsk_masters.medium_master` (schema from `MASTER_SCHEMA`), and there is no foreign key.
+- **Subjects** in programme coverage, student enrolment, and assessment are codes from `rvsk_masters.subject_master`. Programme registration checks them against the active master rows; enrolment and assessment subjects must be covered by the programme. There are no database foreign keys to the shared master schema.
 - **Reference reservations** are assigned to a programme when enrolment is queued and remain reserved even if processing fails; existing submission references are backfilled during migration.
 - **Enrolment stores current counts.** Matching keys update in place; new keys are inserted, and omitted keys remain unchanged. Each teacher or student row references the last enrolment submission that supplied it.
 - **Assessments store current values in one table.** Matching keys update in place; new keys are inserted, and omitted keys remain unchanged. There is no assessment submission reference, separate submission table, or submission metadata history. The programme determines the state and academic year. Assessments do not require matching student enrolment.

@@ -10,14 +10,17 @@ import { createDatabaseOptions } from '../src/database/database-options';
 import {
   AcademicYear,
   AssessmentFact,
-  PalMedium,
   PalProgram,
-  PalSubject,
   StudentEnrolment,
 } from '../src/database/entities';
 import { CreatePalSchema1796500000000 } from '../src/database/migrations/1796500000000-CreatePalSchema';
 import { CreatePalMasters1796600000000 } from '../src/database/migrations/1796600000000-CreatePalMasters';
 import { IngestionService } from '../src/ingestion/ingestion.service';
+import {
+  createTestMasterSchema,
+  dropTestMasterSchema,
+  testMasterSchemaName,
+} from './master-schema';
 import { PalAssessmentService } from '../src/pal-assessment/pal-assessment.service';
 import { PalEnrolmentService } from '../src/pal-enrolment/pal-enrolment.service';
 
@@ -31,6 +34,8 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
   let source: DataSource;
   let schema: string;
   let queueSchema: string;
+  let masterSchema: string;
+  let createdMasterSchema = false;
   let programId: string;
   let createdSchema = false;
   let createdQueueSchema = false;
@@ -50,7 +55,8 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
                 gender_assessment: [
                   {
                     gender: 'Male',
-                    assessed_student_count: 7,
+                    pre_assessed_student_count: 7,
+                    post_assessed_student_count: 8,
                     learning_improvement_percentage: 10,
                   },
                 ],
@@ -112,6 +118,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
     }
     schema = `async_${randomUUID().replaceAll('-', '')}`;
     queueSchema = `pgboss_${randomUUID().replaceAll('-', '')}`;
+    masterSchema = testMasterSchemaName();
     Object.assign(process.env, {
       NODE_ENV: 'test',
       DB_HOST: process.env.TEST_DB_HOST ?? 'localhost',
@@ -121,6 +128,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
       DB_PASSWORD: process.env.TEST_DB_PASSWORD ?? '',
       DB_SCHEMA: schema,
       PGBOSS_SCHEMA: queueSchema,
+      MASTER_SCHEMA: masterSchema,
       DB_SYNCHRONIZE: 'false',
       DB_LOGGING: 'false',
       AUTH_ENABLED: 'false',
@@ -144,12 +152,13 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
       academic_year_name: '2026-27',
       is_active: true,
     });
-    await source
-      .getRepository(PalMedium)
-      .insert({ medium_code: 'HI', medium_name: 'Hindi' });
-    await source
-      .getRepository(PalSubject)
-      .insert({ subject_code: 'MATH', subject_name: 'Mathematics' });
+    await createTestMasterSchema(
+      source,
+      masterSchema,
+      [{ code: 'HI', name: 'Hindi' }],
+      [{ code: 'MATH', name: 'Mathematics' }],
+    );
+    createdMasterSchema = true;
 
     const { AppModule } = await import('../src/app.module');
     const moduleRef = await Test.createTestingModule({
@@ -187,6 +196,9 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
       if (createdSchema) {
         await source.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
       }
+      if (createdMasterSchema) {
+        await dropTestMasterSchema(source, masterSchema);
+      }
       await source.destroy();
     }
   }, 60_000);
@@ -206,7 +218,10 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
         subject: 'MATH',
         gender: 'Male',
       }),
-    ).toMatchObject({ assessed_student_count: 7 });
+    ).toMatchObject({
+      pre_assessed_student_count: 7,
+      post_assessed_student_count: 8,
+    });
   }, 40_000);
 
   it('rejects invalid submissions synchronously and queues valid enrolment', async () => {
@@ -600,6 +615,9 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
       expect(migrations.map((migration) => migration.name)).toEqual([
         'CreatePalSchema1796500000000',
         'CreatePalMasters1796600000000',
+        'UseSharedMasters1796700000000',
+        'TransgenderGender1796800000000',
+        'PrePostAssessedCounts1796900000000',
       ]);
       const results = await runner.manager.query<
         Array<{
@@ -617,8 +635,9 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
       await runner.query(`
         INSERT INTO ${table}.pal_assessment_fact (
           pal_program_id, udise_code, grade, subject, gender,
-          assessed_student_count, learning_improvement_percentage
-        ) SELECT 'PAL-LEGACY', '00010100102', '2', subject, 'Male', 1, 0
+          pre_assessed_student_count, post_assessed_student_count,
+          learning_improvement_percentage
+        ) SELECT 'PAL-LEGACY', '00010100102', '2', subject, 'Male', 1, 1, 0
           FROM ${table}.pal_program_subject;
       `);
       await expect(baseline.down(runner)).rejects.toThrow(

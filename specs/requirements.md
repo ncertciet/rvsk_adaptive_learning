@@ -116,7 +116,7 @@ Rules:
               "gender_wise": [
                 {"gender": "Male", "student_count": 30},
                 {"gender": "Female", "student_count": 28},
-                {"gender": "Other", "student_count": 2}
+                {"gender": "Transgender", "student_count": 2}
               ]
             },
             {
@@ -124,7 +124,7 @@ Rules:
               "gender_wise": [
                 {"gender": "Male", "student_count": 29},
                 {"gender": "Female", "student_count": 27},
-                {"gender": "Other", "student_count": 1}
+                {"gender": "Transgender", "student_count": 1}
               ]
             }
           ]
@@ -138,7 +138,7 @@ Rules:
 ### Behavior, validation, and persistence
 
 - Validate the programme exists and the supplied `state_code` matches it. Validate each UDISE code, grade and subject against the relevant master/programme data; reuse an existing RVSK school master if available rather than duplicating it.
-- Allow only `Male`, `Female`, and `Other` unless an approved gender master is available.
+- Allow only `Male`, `Female`, and `Transgender` unless an approved gender master is available.
 - Counts are non-negative integers. Enforce `teacher_training_trained <= teacher_training_enrolled <= total_pal_enrolled_teachers`.
 - Preserve this hierarchy: school → teacher record; and school → grade → subject → gender → student count. Teacher data remains separate from student data.
 - Tables: `pal_enrolment_submission` (programme FK, state, unique `submission_reference`, submission date/status, school count, timestamps); `pal_teacher_enrolment` (programme FK, one current record per programme + UDISE); `pal_student_enrolment` (programme FK, one current row per programme + UDISE + grade + subject + gender). Enforce these current-record keys with database uniqueness constraints.
@@ -179,7 +179,8 @@ The exact hierarchy is programme → `schools[]` → school `udise_code` and `gr
 ```json
 {
   "gender": "Male",
-  "assessed_student_count": 30,
+  "pre_assessed_student_count": 30,
+  "post_assessed_student_count": 28,
   "pre_assessment_score": 42.5,
   "post_assessment_score": 68.75,
   "learning_improvement_percentage": 61.76,
@@ -207,7 +208,8 @@ The request envelope and hierarchy are:
               "gender_assessment": [
                 {
                   "gender": "Male",
-                  "assessed_student_count": 30,
+                  "pre_assessed_student_count": 30,
+                  "post_assessed_student_count": 28,
                   "pre_assessment_score": 42.5,
                   "post_assessment_score": 68.75,
                   "learning_improvement_percentage": 61.76,
@@ -229,7 +231,7 @@ The request envelope and hierarchy are:
 
 - Validate programme existence and matching state, UDISE code, programme grade/subject, and gender. Validate an assessment group against the merged current student enrolment for the same programme, school, grade, subject, and gender; assessed count must not exceed its current matching count. Partial enrolment requests must not hide previously submitted keys. Enrolment updates do not rewrite assessment values.
 - `pre_assessment_score`, `post_assessment_score`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date` accept omission, `null`, or blank strings (including whitespace), stored as SQL `NULL`. These empty values clear previous values on matching facts. Other fields remain required.
-- `assessed_student_count` and any supplied `time_usage_minutes` must be non-negative integers; supplied scores and the required improvement percentage must be numeric. Validate supplied scores against a configurable programme score range rather than assuming a maximum of 100.
+- `pre_assessed_student_count`, `post_assessed_student_count` and any supplied `time_usage_minutes` must be non-negative integers; supplied scores and the required improvement percentage must be numeric. Validate supplied scores against a configurable programme score range rather than assuming a maximum of 100.
 - Validate each supplied date as `YYYY-MM-DD` and require post-assessment date not to precede pre-assessment date only when both are supplied.
 - Accept and validate the supplied `learning_improvement_percentage`; do not silently recalculate it. If automatic calculation is added later, the formula must be configurable and documented.
 - Do not add a fixed cycle/frequency/schedule field to the request. Repeated submissions update matching facts and preserve omitted keys. `submission_reference` is not accepted in assessment requests, returned in responses, or stored; unknown-field validation rejects obsolete references with HTTP 400.

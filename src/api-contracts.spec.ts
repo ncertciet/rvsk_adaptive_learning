@@ -1,7 +1,10 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { RegisterProgramDto } from './pal-framework/dto/register-program.dto';
-import { CreateEnrolmentDto } from './pal-enrolment/dto/create-enrolment.dto';
+import {
+  CreateEnrolmentDto,
+  GenderCountDto,
+} from './pal-enrolment/dto/create-enrolment.dto';
 import {
   CreateAssessmentDto,
   GenderAssessmentDto,
@@ -59,7 +62,7 @@ describe('PAL API request contracts', () => {
                   gender_wise: [
                     { gender: 'Male', student_count: 30 },
                     { gender: 'Female', student_count: 28 },
-                    { gender: 'Other', student_count: 2 },
+                    { gender: 'Transgender', student_count: 2 },
                   ],
                 },
               ],
@@ -100,7 +103,8 @@ describe('PAL API request contracts', () => {
                   gender_assessment: [
                     {
                       gender: 'Male',
-                      assessed_student_count: 30,
+                      pre_assessed_student_count: 30,
+                      post_assessed_student_count: 31,
                       pre_assessment_score: 42.5,
                       post_assessment_score: 68.75,
                       learning_improvement_percentage: 61.76,
@@ -148,7 +152,8 @@ describe('PAL API request contracts', () => {
     async (empty) => {
       const dto = plainToInstance(GenderAssessmentDto, {
         gender: 'Male',
-        assessed_student_count: 1,
+        pre_assessed_student_count: 1,
+        post_assessed_student_count: 2,
         learning_improvement_percentage: 0,
         pre_assessment_score: empty,
         post_assessment_score: empty,
@@ -179,7 +184,8 @@ describe('PAL API request contracts', () => {
   ])('still rejects invalid %s: %p', async (field, value) => {
     const dto = plainToInstance(GenderAssessmentDto, {
       gender: 'Male',
-      assessed_student_count: 1,
+      pre_assessed_student_count: 1,
+      post_assessed_student_count: 2,
       learning_improvement_percentage: 0,
       [field]: value,
     });
@@ -190,9 +196,88 @@ describe('PAL API request contracts', () => {
   it('still requires the other assessment fields when optional fields are empty', async () => {
     const errors = await validate(plainToInstance(GenderAssessmentDto, {}));
     expect(errors.map((error) => error.property).sort()).toEqual([
-      'assessed_student_count',
       'gender',
       'learning_improvement_percentage',
+      'post_assessed_student_count',
+      'pre_assessed_student_count',
+    ]);
+  });
+  it.each(['Male', 'Female', 'Transgender', ' Transgender '])(
+    'accepts the gender %p in enrolment and assessment',
+    async (gender) => {
+      expect(
+        await validate(
+          plainToInstance(GenderCountDto, { gender, student_count: 1 }),
+        ),
+      ).toHaveLength(0);
+      expect(
+        await validate(
+          plainToInstance(GenderAssessmentDto, {
+            gender,
+            pre_assessed_student_count: 1,
+            post_assessed_student_count: 2,
+            learning_improvement_percentage: 0,
+          }),
+        ),
+      ).toHaveLength(0);
+    },
+  );
+
+  it.each(['Other', 'Others', 'transgender', 'TG', 'M', ''])(
+    'rejects the gender %p in enrolment and assessment',
+    async (gender) => {
+      const enrolment = await validate(
+        plainToInstance(GenderCountDto, { gender, student_count: 1 }),
+      );
+      const assessment = await validate(
+        plainToInstance(GenderAssessmentDto, {
+          gender,
+          pre_assessed_student_count: 1,
+          post_assessed_student_count: 2,
+          learning_improvement_percentage: 0,
+        }),
+      );
+      for (const errors of [enrolment, assessment]) {
+        expect(errors.map((error) => error.property)).toEqual(['gender']);
+        expect(Object.values(errors[0].constraints ?? {})).toContain(
+          'gender must be one of Male, Female or Transgender',
+        );
+      }
+    },
+  );
+  it.each([
+    ['pre_assessed_student_count', undefined],
+    ['post_assessed_student_count', undefined],
+    ['pre_assessed_student_count', -1],
+    ['post_assessed_student_count', -1],
+    ['pre_assessed_student_count', 1.5],
+    ['post_assessed_student_count', '10'],
+    ['post_assessed_student_count', null],
+  ])('rejects %s = %p in gender_assessment', async (field, value) => {
+    const dto = plainToInstance(GenderAssessmentDto, {
+      gender: 'Male',
+      pre_assessed_student_count: 10,
+      post_assessed_student_count: 9,
+      learning_improvement_percentage: 0,
+      [field]: value,
+    });
+    const errors = await validate(dto);
+    expect(errors.map((error) => error.property)).toEqual([field]);
+  });
+
+  it('rejects the removed assessed_student_count field', async () => {
+    const errors = await validate(
+      plainToInstance(GenderAssessmentDto, {
+        gender: 'Male',
+        assessed_student_count: 10,
+        pre_assessed_student_count: 10,
+        post_assessed_student_count: 9,
+        learning_improvement_percentage: 0,
+      }),
+      { whitelist: true, forbidNonWhitelisted: true },
+    );
+    expect(errors.map((error) => error.property)).toEqual([
+      'assessed_student_count',
     ]);
   });
 });

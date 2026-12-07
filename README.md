@@ -57,14 +57,15 @@ npm run migration:run
 
 This applies all PAL migrations and then upserts the configured academic years. Seeding runs separately after migrations commit: if seeding fails, correct the configuration and rerun `migration:run`. The command fails when `ACADEMIC_YEARS` is missing or invalid. `npm run db:seed` can also be used independently to upsert the configured years.
 
-The medium and subject masters start empty. Before registering programmes, have an authorized database administrator populate them with approved unique codes and names, for example (replace the values with your approved codes):
+Medium and subject codes come from the shared master schema named by `MASTER_SCHEMA` (default `rvsk_masters`): `rvsk_masters.medium_master` and `rvsk_masters.subject_master`. That schema is owned outside this project, already exists in dev and production, and is not created by these migrations. Programme registration accepts only codes that exist there with `is_active = true`. The service account needs `USAGE` on the schema and `SELECT` on both tables. For a local database, create it once from the dumps in `docs`:
 
-```sql
-INSERT INTO rvsk_adaptive_learning.pal_medium_master (medium_code, medium_name) VALUES ('HI', 'Hindi');
-INSERT INTO rvsk_adaptive_learning.pal_subject_master (subject_code, subject_name) VALUES ('MATH', 'Mathematics');
+```powershell
+psql -d rvsk_adaptive_learning -c "CREATE SCHEMA IF NOT EXISTS rvsk_masters;"
+psql -d rvsk_adaptive_learning -1 -f docs/medium_master.sql
+psql -d rvsk_adaptive_learning -1 -f docs/subject_master.sql
 ```
 
-For existing databases, back up and stop writers before running migrations. The upgrade supports the consolidated baseline and the legacy history ending in `ProgrammeMediumArray1796100000000` when all four expected migrations and the legacy assessment layout are present in the configured schema. Legacy assessment submissions and their existing fact links are retained; new assessments no longer require a submission. Other histories and databases in `public` require a separately planned data migration. Existing medium and subject names are retained in the masters with deterministic `LEGACY-M-<md5>` and `LEGACY-S-<md5>` codes; existing records are converted to those codes. Inspect the masters and update client mappings before restarting.
+For existing databases, back up and stop writers before running migrations. The upgrade supports the consolidated baseline and the legacy history ending in `ProgrammeMediumArray1796100000000` when all four expected migrations and the legacy assessment layout are present in the configured schema. Legacy assessment submissions and their existing fact links are retained; new assessments no longer require a submission. Other histories and databases in `public` require a separately planned data migration. When upgrading that legacy history, existing medium and subject names are first given deterministic `LEGACY-M-<md5>` and `LEGACY-S-<md5>` codes; existing records are converted to those codes. `UseSharedMasters1796700000000` then drops `pal_medium_master`, `pal_subject_master` and the subject foreign keys, so make sure the codes used by existing programmes exist in `rvsk_masters` and update client mappings before restarting.
 
 Back up before `npm run migration:revert`: it reverts the latest migration, not necessarily the whole schema. Reverting the masters migration restores names and drops the masters and reference reservations; stop workers and drain pending jobs first. Reverting a fresh-install baseline drops the PAL business tables and data; reverting an adopted legacy baseline is blocked. Queue schemas are separate and are not removed by these migrations.
 
@@ -126,7 +127,7 @@ Four pg-boss workers process jobs in transactions of up to `SCHOOLS_PER_BATCH` s
 See the [database relationship diagram](./docs/database-relationships.md) for foreign keys, cardinalities, and composite unique keys.
 
 - `pal_academic_year_master` → `pal_program_master` (one-to-many)
-- `pal_medium_master` and `pal_subject_master` store approved codes and names. Programme `pal_medium_of_instructions` contains medium codes; `pal_subjects_covered` and enrolment/assessment `subject` fields contain subject codes.
+- `rvsk_masters.medium_master` and `rvsk_masters.subject_master` (schema from `MASTER_SCHEMA`) store approved codes and names; this project only reads them. Programme `pal_medium_of_instructions` contains medium codes; `pal_subjects_covered` and enrolment/assessment `subject` fields contain subject codes.
 - `pal_program_master` stores medium codes in `pal_medium_of_instructions` (`text[]`), with one-to-many relationships to grades, subjects, enrolment submissions, current teacher and student enrolments, and assessment facts.
 - `pal_enrolment_submission` → teacher enrolments and student enrolments (one-to-many)
 - `pal_assessment_fact` stores one current record per programme, school, grade, subject, and gender.

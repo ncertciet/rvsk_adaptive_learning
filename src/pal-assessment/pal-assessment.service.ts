@@ -96,7 +96,8 @@ export class PalAssessmentService {
           | 'grade'
           | 'subject'
           | 'gender'
-          | 'assessed_student_count'
+          | 'pre_assessed_student_count'
+          | 'post_assessed_student_count'
           | 'pre_assessment_score'
           | 'post_assessment_score'
           | 'learning_improvement_percentage'
@@ -171,7 +172,8 @@ export class PalAssessmentService {
                 grade: grade.grade,
                 subject: subject.subject,
                 gender: item.gender,
-                assessed_student_count: item.assessed_student_count,
+                pre_assessed_student_count: item.pre_assessed_student_count,
+                post_assessed_student_count: item.post_assessed_student_count,
                 pre_assessment_score: item.pre_assessment_score ?? null,
                 post_assessment_score: item.post_assessment_score ?? null,
                 learning_improvement_percentage:

@@ -14,14 +14,17 @@ import {
   AssessmentFact,
   EnrolmentSubmission,
   PalProgram,
-  PalMedium,
-  PalSubject,
   StudentEnrolment,
   TeacherEnrolment,
 } from '../src/database/entities';
 import { PalEnrolmentService } from '../src/pal-enrolment/pal-enrolment.service';
 import { PalAssessmentService } from '../src/pal-assessment/pal-assessment.service';
 import { IngestionService } from '../src/ingestion/ingestion.service';
+import {
+  createTestMasterSchema,
+  dropTestMasterSchema,
+  testMasterSchemaName,
+} from './master-schema';
 import { CreatePalSchema1796500000000 } from '../src/database/migrations/1796500000000-CreatePalSchema';
 
 const testDatabase = process.env.TEST_DB_DATABASE;
@@ -39,6 +42,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
   let mathCode: string;
   let englishCode: string;
   let hindiCode: string;
+  let masterSchema: string;
   const extraProgramIds: string[] = [];
   async function waitForJob(response: { body: unknown }): Promise<void> {
     const { job_id } = response.body as { job_id: string };
@@ -75,7 +79,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
                 gender_wise: [
                   { gender: 'Male', student_count: 2 },
                   { gender: 'Female', student_count: 1 },
-                  { gender: 'Other', student_count: 0 },
+                  { gender: 'Transgender', student_count: 0 },
                 ],
               },
             ],
@@ -107,6 +111,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD;
     process.env.DB_SCHEMA =
       process.env.TEST_DB_SCHEMA ?? DEFAULT_DATABASE_SCHEMA;
+    masterSchema = testMasterSchemaName();
+    process.env.MASTER_SCHEMA = masterSchema;
     process.env.DB_SYNCHRONIZE = 'false';
     process.env.DB_LOGGING = 'false';
     process.env.AUTH_ENABLED = 'false';
@@ -143,14 +149,18 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       academic_year_name: academicYearCode,
       is_active: true,
     });
-    await dataSource.getRepository(PalMedium).insert([
-      { medium_code: englishCode, medium_name: `English ${suffix}` },
-      { medium_code: hindiCode, medium_name: `Hindi ${suffix}` },
-    ]);
-    await dataSource.getRepository(PalSubject).insert([
-      { subject_code: mathCode, subject_name: `Mathematics ${suffix}` },
-      { subject_code: englishCode, subject_name: `English ${suffix}` },
-    ]);
+    await createTestMasterSchema(
+      dataSource,
+      masterSchema,
+      [
+        { code: englishCode, name: 'English' },
+        { code: hindiCode, name: 'Hindi' },
+      ],
+      [
+        { code: mathCode, name: 'Mathematics' },
+        { code: englishCode, name: 'English' },
+      ],
+    );
 
     const registration = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/programs')
@@ -194,12 +204,9 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       await dataSource
         .getRepository(AcademicYear)
         .delete({ academic_year_code: academicYearCode });
-      await dataSource
-        .getRepository(PalSubject)
-        .delete([mathCode, englishCode]);
-      await dataSource
-        .getRepository(PalMedium)
-        .delete([englishCode, hindiCode]);
+    }
+    if (dataSource?.isInitialized && masterSchema) {
+      await dropTestMasterSchema(dataSource, masterSchema);
     }
     await app?.close();
   }, 30_000);
@@ -514,7 +521,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
                   gender_assessment: [
                     {
                       gender: 'Male',
-                      assessed_student_count: 2,
+                      pre_assessed_student_count: 2,
+                      post_assessed_student_count: 3,
                       pre_assessment_score: 40,
                       post_assessment_score: 60,
                       learning_improvement_percentage: 50,
@@ -529,7 +537,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
                   gender_assessment: [
                     {
                       gender: 'Male',
-                      assessed_student_count: 5,
+                      pre_assessed_student_count: 5,
+                      post_assessed_student_count: 6,
                       pre_assessment_score: 40,
                       post_assessment_score: 60,
                       learning_improvement_percentage: 50,
@@ -597,7 +606,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     ];
     update.schools[0].grades[0].subjects[0].gender_assessment[0] = {
       gender: 'Male',
-      assessed_student_count: 3,
+      pre_assessed_student_count: 3,
+      post_assessed_student_count: 4,
       pre_assessment_score: 50,
       post_assessment_score: 80,
       learning_improvement_percentage: 60,
@@ -608,7 +618,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     update.schools[0].grades[0].subjects[0].gender_assessment.push({
       ...update.schools[0].grades[0].subjects[0].gender_assessment[0],
       gender: 'Female',
-      assessed_student_count: 1,
+      pre_assessed_student_count: 1,
+      post_assessed_student_count: 2,
     });
     const updated = await request(app.getHttpServer() as App)
       .post('/api/v1/pal/assessment')
@@ -622,7 +633,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     });
     expect(after.assessment_fact_id).toBe(before.assessment_fact_id);
     expect(after.created_at).toEqual(before.created_at);
-    expect(after.assessed_student_count).toBe(3);
+    expect(after.pre_assessed_student_count).toBe(3);
+    expect(after.post_assessed_student_count).toBe(4);
     expect(Number(after.pre_assessment_score)).toBe(50);
     expect(Number(after.post_assessment_score)).toBe(80);
     expect(Number(after.learning_improvement_percentage)).toBe(60);
@@ -708,7 +720,10 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       await repository.findOneByOrFail({
         pal_program_id: other.pal_program_id,
       }),
-    ).toMatchObject({ assessed_student_count: 2 });
+    ).toMatchObject({
+      pre_assessed_student_count: 2,
+      post_assessed_student_count: 3,
+    });
     expect(
       await repository.findOneByOrFail({
         pal_program_id: programId,
@@ -723,8 +738,9 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     concurrent.schools[0].grades[0].subjects[0].gender_assessment = [
       {
         ...concurrent.schools[0].grades[0].subjects[0].gender_assessment[0],
-        gender: 'Other',
-        assessed_student_count: 0,
+        gender: 'Transgender',
+        pre_assessed_student_count: 0,
+        post_assessed_student_count: 1,
       },
     ];
     const responses = await Promise.all(
@@ -740,7 +756,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
       await repository.countBy({
         pal_program_id: programId,
         subject: mathCode,
-        gender: 'Other',
+        gender: 'Transgender',
       }),
     ).toBe(1);
   });
@@ -778,7 +794,8 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
                   gender_assessment: [
                     {
                       gender: 'Female',
-                      assessed_student_count: 1,
+                      pre_assessed_student_count: 1,
+                      post_assessed_student_count: 2,
                       learning_improvement_percentage: 50,
                       ...fields,
                     },

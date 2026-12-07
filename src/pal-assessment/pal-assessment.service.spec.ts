@@ -27,7 +27,8 @@ describe('PalAssessmentService', () => {
                 gender_assessment: [
                   {
                     gender: 'Male',
-                    assessed_student_count: 2,
+                    pre_assessed_student_count: 2,
+                    post_assessed_student_count: 3,
                     pre_assessment_score: 40,
                     post_assessment_score: 60,
                     learning_improvement_percentage: 50,
@@ -119,6 +120,8 @@ describe('PalAssessmentService', () => {
       [
         expect.objectContaining({
           pal_program_id: dto.pal_program_id,
+          pre_assessed_student_count: 2,
+          post_assessed_student_count: 3,
           pre_assessment_score: 40,
           post_assessment_score: 60,
         }),

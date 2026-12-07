@@ -114,7 +114,7 @@ Additional business validations:
 | Validation | HTTP status |
 |---|---|
 | Mediums, grades and subjects must each be unique within their respective arrays after trimming. Comparison is case-sensitive. | 400 |
-| Each medium code and subject code must exist in its respective master. | 400 |
+| Each medium code and subject code must exist and be active (`is_active = true`) in `rvsk_masters.medium_master` or `rvsk_masters.subject_master` (schema from `MASTER_SCHEMA`). | 400 |
 | Academic year code must exist. | 404 |
 | Academic year must be active. | 400 |
 | `(academic year, state code, programme name)` must be unique. A detected PostgreSQL unique violation during registration also maps to a conflict. | 409 |
@@ -137,7 +137,7 @@ Sources: [programme DTO](../src/pal-framework/dto/register-program.dto.ts), [pro
 | `schools[].teacher_enrolment` | Required nested object. `total_pal_enrolled_teachers`, `teacher_training_enrolled` and `teacher_training_trained` are integers from 0 to 2147483647. |
 | `schools[].student_enrolment` | Non-empty array. Each `grade` is a trimmed non-empty string of at most 20 characters and has a non-empty `subjects` array. |
 | `subjects[].subject` | Trimmed non-empty subject master code, maximum 100 characters. |
-| `subjects[].gender_wise` | Non-empty array. Each `gender` is exactly `Male`, `Female` or `Other` after trimming, and each `student_count` is an integer from 0 to 2147483647. |
+| `subjects[].gender_wise` | Non-empty array. Each `gender` is exactly `Male`, `Female` or `Transgender` after trimming, and each `student_count` is an integer from 0 to 2147483647. |
 
 Additional business validations:
 
@@ -165,8 +165,8 @@ Sources: [enrolment DTO](../src/pal-enrolment/dto/create-enrolment.dto.ts), [enr
 | `schools` | Required non-empty array. Each `udise_code` is a trimmed string of exactly 11 digits. |
 | `schools[].grades` | Non-empty array. Each `grade` is a trimmed non-empty string of at most 20 characters and has a non-empty `subjects` array. |
 | `subjects[].subject` | Trimmed non-empty subject master code, maximum 100 characters. |
-| `subjects[].gender_assessment` | Non-empty array; each trimmed `gender` is exactly `Male`, `Female` or `Other`. |
-| `assessed_student_count` | Required integer from 0 to 2147483647. |
+| `subjects[].gender_assessment` | Non-empty array; each trimmed `gender` is exactly `Male`, `Female` or `Transgender`. |
+| `pre_assessed_student_count`, `post_assessed_student_count` | Both required integers from 0 to 2147483647: the number of students who took the pre-assessment and the post-assessment. The removed `assessed_student_count` field is rejected as an unknown property. No relationship between the two counts is enforced. |
 | `learning_improvement_percentage` | Required finite number. It is stored as supplied, not recalculated; no percentage range is enforced. |
 | `pre_assessment_score`, `post_assessment_score` | Optional finite numbers; supplied values are also checked against the configured score range. |
 | `time_usage_minutes` | Optional integer from 0 to 2147483647. |
@@ -185,7 +185,7 @@ Additional business validations:
 | Supplied scores must be within the configured inclusive minimum and maximum. | 400 |
 | When both dates are supplied, the post-assessment date must not precede the pre-assessment date. | 400 |
 
-No student enrolment lookup or assessed-count-versus-enrolment check is performed. After validation, workers replace matching assessment facts and insert new keys; omitted keys remain unchanged. There is no assessment submission table or assessment reference.
+No student enrolment lookup or pre/post assessed-count-versus-enrolment check is performed. After validation, workers replace matching assessment facts and insert new keys; omitted keys remain unchanged. There is no assessment submission table or assessment reference.
 
 Sources: [assessment DTO](../src/pal-assessment/dto/create-assessment.dto.ts), [assessment service](../src/pal-assessment/pal-assessment.service.ts).
 
@@ -251,12 +251,12 @@ Sources: [environment validation](../src/config/environment.ts), [schema validat
 
 ## Database enforcement
 
-The [initial migration](../src/database/migrations/1796500000000-CreatePalSchema.ts) and [masters migration](../src/database/migrations/1796600000000-CreatePalMasters.ts) provide a second line of validation. They enforce required columns and foreign keys, unique academic-year and programme IDs, the programme business key, unique programme grade/subject and enrolment reference, subject master references, and the programme-level teacher, student and assessment keys. Medium codes in the array are checked by the API, not an array foreign key. They also check:
+The [initial migration](../src/database/migrations/1796500000000-CreatePalSchema.ts) and [masters migration](../src/database/migrations/1796600000000-CreatePalMasters.ts) provide a second line of validation. They enforce required columns and foreign keys, unique academic-year and programme IDs, the programme business key, unique programme grade/subject and enrolment reference, and the programme-level teacher, student and assessment keys. Medium and subject codes are checked by the API against the shared master schema; there are no foreign keys to it. They also check:
 
 - Academic-year start date is not after end date when both are present.
 - Submission school count is positive.
-- Teacher, student and assessed counts are non-negative; trained <= training enrolled <= total teachers.
-- Student and assessment genders are `Male`, `Female` or `Other`.
+- Teacher, student, pre-assessed and post-assessed counts are non-negative; trained <= training enrolled <= total teachers.
+- Student and assessment genders are `Male`, `Female` or `Transgender`.
 - Assessment usage is non-negative when present; post-assessment date is not before pre-assessment date when both are present.
 
 Database constraints are not all translated into validation-specific HTTP codes. Programme-registration unique violations and enrolment-reference conflicts are explicitly mapped to 409; an otherwise unhandled constraint or database failure normally becomes a masked 500. The database is not a substitute for the API's request validation.
