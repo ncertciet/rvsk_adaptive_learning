@@ -113,27 +113,37 @@ export class PalEnrolmentService {
 
         for (const school of dto.schools) {
           const teacher = school.teacher_enrolment;
-          if (
-            teacher.teacher_training_trained > teacher.teacher_training_enrolled
-          ) {
+          const enrolled = teacher.teacher_training_enrolled ?? null;
+          const trained = teacher.teacher_training_trained ?? null;
+          // The training counts are optional; check the order of those supplied.
+          if (enrolled !== null && trained !== null && trained > enrolled) {
             throw new BadRequestException(
               'teacher_training_trained must not exceed teacher_training_enrolled',
             );
           }
           if (
-            teacher.teacher_training_enrolled >
-            teacher.total_pal_enrolled_teachers
+            enrolled !== null &&
+            enrolled > teacher.total_pal_enrolled_teachers
           ) {
             throw new BadRequestException(
               'teacher_training_enrolled must not exceed total_pal_enrolled_teachers',
+            );
+          }
+          if (
+            enrolled === null &&
+            trained !== null &&
+            trained > teacher.total_pal_enrolled_teachers
+          ) {
+            throw new BadRequestException(
+              'teacher_training_trained must not exceed total_pal_enrolled_teachers',
             );
           }
 
           teacherRows.push({
             udise_code: school.udise_code,
             total_pal_enrolled_teachers: teacher.total_pal_enrolled_teachers,
-            teacher_training_enrolled: teacher.teacher_training_enrolled,
-            teacher_training_trained: teacher.teacher_training_trained,
+            teacher_training_enrolled: enrolled,
+            teacher_training_trained: trained,
           });
 
           assertUnique(

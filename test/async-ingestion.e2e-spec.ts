@@ -618,6 +618,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
         'UseSharedMasters1796700000000',
         'TransgenderGender1796800000000',
         'PrePostAssessedCounts1796900000000',
+        'OptionalTeacherAndAssessmentFields1797000000000',
       ]);
       const results = await runner.manager.query<
         Array<{

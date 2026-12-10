@@ -134,7 +134,7 @@ Sources: [programme DTO](../src/pal-framework/dto/register-program.dto.ts), [pro
 | `submission_reference` | Trimmed non-empty string, maximum 100 characters. |
 | `schools` | Non-empty array of school objects. |
 | `schools[].udise_code` | Trimmed string of exactly 11 digits. This is format validation, not a lookup against a school master. |
-| `schools[].teacher_enrolment` | Required nested object. `total_pal_enrolled_teachers`, `teacher_training_enrolled` and `teacher_training_trained` are integers from 0 to 2147483647. |
+| `schools[].teacher_enrolment` | Required nested object. `total_pal_enrolled_teachers` is a required integer from 0 to 2147483647. `teacher_training_enrolled` and `teacher_training_trained` are optional: when supplied they are integers from 0 to 2147483647; omitted, `null` or blank values are stored as `NULL`. |
 | `schools[].student_enrolment` | Non-empty array. Each `grade` is a trimmed non-empty string of at most 20 characters and has a non-empty `subjects` array. |
 | `subjects[].subject` | Trimmed non-empty subject master code, maximum 100 characters. |
 | `subjects[].gender_wise` | Non-empty array. Each `gender` is exactly `Male`, `Female` or `Transgender` after trimming, and each `student_count` is an integer from 0 to 2147483647. |
@@ -146,7 +146,7 @@ Additional business validations:
 | Programme must exist. | 404 |
 | Request state must match the programme's state, independently of the authenticated-user state check. | 400 |
 | School UDISE codes must not repeat; within a school, grades must not repeat; within a grade, subjects must not repeat; within a subject, genders must not repeat. A duplicate student fact is also rejected. | 400 |
-| `teacher_training_trained <= teacher_training_enrolled <= total_pal_enrolled_teachers`. | 400 |
+| `teacher_training_trained <= teacher_training_enrolled <= total_pal_enrolled_teachers`, checked for the values supplied. If only `teacher_training_trained` is sent, it must not exceed `total_pal_enrolled_teachers`. | 400 |
 | Every requested grade and subject must be covered by the programme. | 400 |
 | A `submission_reference` already belonging to another programme cannot be reused, including a detected unique-reference race. Reuse for the same programme is allowed. | 409 |
 
@@ -166,8 +166,10 @@ Sources: [enrolment DTO](../src/pal-enrolment/dto/create-enrolment.dto.ts), [enr
 | `schools[].grades` | Non-empty array. Each `grade` is a trimmed non-empty string of at most 20 characters and has a non-empty `subjects` array. |
 | `subjects[].subject` | Trimmed non-empty subject master code, maximum 100 characters. |
 | `subjects[].gender_assessment` | Non-empty array; each trimmed `gender` is exactly `Male`, `Female` or `Transgender`. |
-| `pre_assessed_student_count`, `post_assessed_student_count` | Both required integers from 0 to 2147483647: the number of students who took the pre-assessment and the post-assessment. The removed `assessed_student_count` field is rejected as an unknown property. No relationship between the two counts is enforced. |
-| `learning_improvement_percentage` | Required finite number. It is stored as supplied, not recalculated; no percentage range is enforced. |
+| `pre_assessed_student_count`, `post_assessed_student_count` | Optional integers from 0 to 2147483647: the number of students who took the pre-assessment and the post-assessment. The removed `assessed_student_count` field is rejected as an unknown property. No relationship between the two counts is enforced. |
+| `learning_improvement_percentage` | Optional finite number. It is stored as supplied, not recalculated; no percentage range is enforced. |
+
+Only `gender` is required in each `gender_assessment` entry. Every other field in the entry may be omitted, `null` or a blank string, and is then stored as `NULL`, clearing any previous value on the matching record.
 | `pre_assessment_score`, `post_assessment_score` | Optional finite numbers; supplied values are also checked against the configured score range. |
 | `time_usage_minutes` | Optional integer from 0 to 2147483647. |
 | `pre_assessment_date`, `post_assessment_date` | Optional valid calendar dates in exact `YYYY-MM-DD` form. |

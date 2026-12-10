@@ -109,7 +109,7 @@ erDiagram
         varchar subject
         varchar gender
         integer pre_assessed_student_count
-        integer post_assessed_student_count "NULL for rows saved before it was added"
+        integer post_assessed_student_count
         numeric pre_assessment_score
         numeric post_assessment_score
         numeric learning_improvement_percentage
@@ -136,7 +136,8 @@ erDiagram
 
 ## How enrolments and assessments relate
 
-- **Nullable assessment fields:** `pre_assessment_score`, `post_assessment_score`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date` allow `NULL`. Omitted, null, or blank API values clear those fields on matching records. Supplied values remain validated.
+- **Nullable teacher fields:** `teacher_training_enrolled` and `teacher_training_trained` allow `NULL`; the database check applies `trained <= enrolled <= total` to the values present.
+- **Nullable assessment fields:** every `pal_assessment_fact` value column except the key columns allows `NULL`: `pre_assessed_student_count`, `post_assessed_student_count`, `pre_assessment_score`, `post_assessment_score`, `learning_improvement_percentage`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date`. Omitted, null, or blank API values clear those fields on matching records. Supplied values remain validated.
 - **Programme mediums** are master codes stored in `pal_program_master.pal_medium_of_instructions` as a PostgreSQL `text[]`; the API validates each code against the active rows of `rvsk_masters.medium_master` (schema from `MASTER_SCHEMA`), and there is no foreign key.
 - **Subjects** in programme coverage, student enrolment, and assessment are codes from `rvsk_masters.subject_master`. Programme registration checks them against the active master rows; enrolment and assessment subjects must be covered by the programme. There are no database foreign keys to the shared master schema.
 - **Reference reservations** are assigned to a programme when enrolment is queued and remain reserved even if processing fails; existing submission references are backfilled during migration.

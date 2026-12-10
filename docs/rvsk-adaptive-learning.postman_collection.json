@@ -143,7 +143,7 @@
                 "enrolment"
               ]
             },
-            "description": "Validates and queues enrolment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. A reference is reserved to one programme even while the job is pending or failed."
+            "description": "Validates and queues enrolment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. In teacher_enrolment only total_pal_enrolled_teachers is required; teacher_training_enrolled and teacher_training_trained can be left out or sent as null. A reference is reserved to one programme even while the job is pending or failed."
           },
           "event": [
             {
@@ -200,7 +200,7 @@
                 "assessment"
               ]
             },
-            "description": "Validates and queues assessment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. Each gender_assessment entry requires pre_assessed_student_count and post_assessed_student_count. Matching enrolment is not required."
+            "description": "Validates and queues assessment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. In each gender_assessment entry only gender is required; the counts, scores, learning_improvement_percentage, time_usage_minutes and dates can be left out, null or empty. Matching enrolment is not required."
           },
           "event": [
             {

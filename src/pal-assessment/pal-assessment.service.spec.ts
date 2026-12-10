@@ -166,6 +166,29 @@ describe('PalAssessmentService', () => {
     );
   });
 
+  it('stores a gender_assessment entry that has only gender', async () => {
+    const body = structuredClone(dto);
+    body.schools[0].grades[0].subjects[0].gender_assessment = [
+      { gender: 'Transgender' },
+    ];
+    await service.ingest(body);
+    expect(factRepository.upsert).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          gender: 'Transgender',
+          pre_assessed_student_count: null,
+          post_assessed_student_count: null,
+          pre_assessment_score: null,
+          post_assessment_score: null,
+          learning_improvement_percentage: null,
+          time_usage_minutes: null,
+          pre_assessment_date: null,
+          post_assessment_date: null,
+        }),
+      ],
+      expect.any(Array),
+    );
+  });
   it('fails before opening a transaction if the score range is missing', async () => {
     configGet.mockReturnValue(undefined);
     await expect(service.ingest(dto)).rejects.toBeInstanceOf(

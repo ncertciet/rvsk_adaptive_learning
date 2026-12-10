@@ -32,24 +32,32 @@ export class GenderAssessmentDto {
   })
   gender: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
+    type: Number,
     example: 30,
     minimum: 0,
+    nullable: true,
     description: 'Number of students who took the pre-assessment',
   })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(2147483647)
-  pre_assessed_student_count: number;
-  @ApiProperty({
+  pre_assessed_student_count?: number | null;
+  @ApiPropertyOptional({
+    type: Number,
     example: 28,
     minimum: 0,
+    nullable: true,
     description: 'Number of students who took the post-assessment',
   })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(2147483647)
-  post_assessed_student_count: number;
+  post_assessed_student_count?: number | null;
 
   @ApiPropertyOptional({ type: Number, example: 42.5, nullable: true })
   @Transform(emptyToNull)
@@ -63,9 +71,11 @@ export class GenderAssessmentDto {
   @IsNumber({ allowNaN: false, allowInfinity: false })
   post_assessment_score?: number | null;
 
-  @ApiProperty({ example: 61.76 })
+  @ApiPropertyOptional({ type: Number, example: 61.76, nullable: true })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsNumber({ allowNaN: false, allowInfinity: false })
-  learning_improvement_percentage: number;
+  learning_improvement_percentage?: number | null;
 
   @ApiPropertyOptional({
     type: Number,

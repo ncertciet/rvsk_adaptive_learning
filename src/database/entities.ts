@@ -220,11 +220,11 @@ export class TeacherEnrolment {
   @Column({ type: 'integer' })
   total_pal_enrolled_teachers: number;
 
-  @Column({ type: 'integer' })
-  teacher_training_enrolled: number;
+  @Column({ type: 'integer', nullable: true })
+  teacher_training_enrolled: number | null;
 
-  @Column({ type: 'integer' })
-  teacher_training_trained: number;
+  @Column({ type: 'integer', nullable: true })
+  teacher_training_trained: number | null;
 
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   created_at: Date;
@@ -320,9 +320,8 @@ export class AssessmentFact {
   @Column({ type: 'varchar', length: 20 })
   gender: string;
 
-  @Column({ type: 'integer' })
-  pre_assessed_student_count: number;
-  // NULL only for rows saved before post-assessment counts were collected.
+  @Column({ type: 'integer', nullable: true })
+  pre_assessed_student_count: number | null;
   @Column({ type: 'integer', nullable: true })
   post_assessed_student_count: number | null;
 
@@ -332,8 +331,8 @@ export class AssessmentFact {
   @Column({ type: 'numeric', nullable: true })
   post_assessment_score: number | null;
 
-  @Column({ type: 'numeric' })
-  learning_improvement_percentage: number;
+  @Column({ type: 'numeric', nullable: true })
+  learning_improvement_percentage: number | null;
 
   @Column({ type: 'integer', nullable: true })
   time_usage_minutes: number | null;

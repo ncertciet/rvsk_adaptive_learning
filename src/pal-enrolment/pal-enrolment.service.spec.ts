@@ -13,9 +13,10 @@ import {
   TeacherEnrolment,
 } from '../database/entities';
 import { PalEnrolmentService } from './pal-enrolment.service';
+import { CreateEnrolmentDto } from './dto/create-enrolment.dto';
 
 describe('PalEnrolmentService', () => {
-  const dto = {
+  const dto: CreateEnrolmentDto = {
     pal_program_id: 'PAL2026-001',
     state_code: '07',
     submission_reference: 'ENR-001',
@@ -249,6 +250,40 @@ describe('PalEnrolmentService', () => {
     );
   });
 
+  it('stores missing teacher training counts as null', async () => {
+    const body = structuredClone(dto);
+    delete body.schools[0].teacher_enrolment.teacher_training_enrolled;
+    delete body.schools[0].teacher_enrolment.teacher_training_trained;
+    await service.ingest(body);
+    expect(teacherRepository.upsert).toHaveBeenCalledWith(
+      [
+        expect.objectContaining({
+          total_pal_enrolled_teachers: 3,
+          teacher_training_enrolled: null,
+          teacher_training_trained: null,
+        }),
+      ],
+      ['pal_program_id', 'udise_code'],
+    );
+  });
+
+  it('checks the order of whichever teacher training counts are supplied', async () => {
+    const trainedOnly = structuredClone(dto);
+    trainedOnly.schools[0].teacher_enrolment.teacher_training_enrolled = null;
+    trainedOnly.schools[0].teacher_enrolment.teacher_training_trained = 4;
+    await expect(service.ingest(trainedOnly)).rejects.toThrow(
+      'teacher_training_trained must not exceed total_pal_enrolled_teachers',
+    );
+    trainedOnly.schools[0].teacher_enrolment.teacher_training_trained = 3;
+    await expect(service.ingest(trainedOnly)).resolves.toBeDefined();
+
+    const enrolledOnly = structuredClone(dto);
+    delete enrolledOnly.schools[0].teacher_enrolment.teacher_training_trained;
+    enrolledOnly.schools[0].teacher_enrolment.teacher_training_enrolled = 4;
+    await expect(service.ingest(enrolledOnly)).rejects.toThrow(
+      'teacher_training_enrolled must not exceed total_pal_enrolled_teachers',
+    );
+  });
   it('rejects submission-reference reuse across programmes', async () => {
     (submissionRepository.findOneBy as jest.Mock).mockResolvedValue({
       pal_program_id: 'PAL-OTHER',

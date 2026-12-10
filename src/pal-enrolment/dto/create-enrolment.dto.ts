@@ -5,6 +5,7 @@ import {
   IsDefined,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Matches,
   Max,
@@ -12,10 +13,13 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+
+const emptyToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && value.trim() === '' ? null : value;
 
 export class GenderCountDto {
   @ApiProperty({ enum: ['Male', 'Female', 'Transgender'], example: 'Male' })
@@ -72,17 +76,31 @@ export class TeacherEnrolmentDto {
   @Max(2147483647)
   total_pal_enrolled_teachers: number;
 
-  @ApiProperty({ example: 20, minimum: 0 })
+  @ApiPropertyOptional({
+    type: Number,
+    example: 20,
+    minimum: 0,
+    nullable: true,
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(2147483647)
-  teacher_training_enrolled: number;
+  teacher_training_enrolled?: number | null;
 
-  @ApiProperty({ example: 18, minimum: 0 })
+  @ApiPropertyOptional({
+    type: Number,
+    example: 18,
+    minimum: 0,
+    nullable: true,
+  })
+  @Transform(emptyToNull)
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(2147483647)
-  teacher_training_trained: number;
+  teacher_training_trained?: number | null;
 }
 
 export class EnrolmentSchoolDto {

@@ -172,12 +172,14 @@ export class PalAssessmentService {
                 grade: grade.grade,
                 subject: subject.subject,
                 gender: item.gender,
-                pre_assessed_student_count: item.pre_assessed_student_count,
-                post_assessed_student_count: item.post_assessed_student_count,
+                pre_assessed_student_count:
+                  item.pre_assessed_student_count ?? null,
+                post_assessed_student_count:
+                  item.post_assessed_student_count ?? null,
                 pre_assessment_score: item.pre_assessment_score ?? null,
                 post_assessment_score: item.post_assessment_score ?? null,
                 learning_improvement_percentage:
-                  item.learning_improvement_percentage,
+                  item.learning_improvement_percentage ?? null,
                 time_usage_minutes: item.time_usage_minutes ?? null,
                 pre_assessment_date: item.pre_assessment_date ?? null,
                 post_assessment_date: item.post_assessment_date ?? null,
