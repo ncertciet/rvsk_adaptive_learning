@@ -63,7 +63,7 @@ export function ApiRegisterPalProgramme() {
             pal_program_name: 'Foundational Learning Programme',
             academic_year: '2026-27',
             pal_application_name: 'Learning App',
-            pal_platform_medium: 'Mobile Application',
+            pal_platform_medium: 1,
             pal_medium_of_instructions: ['HI', 'EN'],
             integration_mechanism: 'API',
             technical_architecture:

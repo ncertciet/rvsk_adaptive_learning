@@ -62,7 +62,7 @@ Rules:
   "pal_program_name": "Foundational Learning Programme",
   "academic_year": "2026-27",
   "pal_application_name": "Learning App",
-  "pal_platform_medium": "Mobile Application",
+  "pal_platform_medium": 1,
   "pal_medium_of_instructions": ["Hindi", "English"],
   "integration_mechanism": "API",
   "technical_architecture": "Cloud-based application with REST API integration",
@@ -231,7 +231,7 @@ The request envelope and hierarchy are:
 
 - Validate programme existence and matching state, UDISE code, programme grade/subject, and gender. Validate an assessment group against the merged current student enrolment for the same programme, school, grade, subject, and gender; assessed count must not exceed its current matching count. Partial enrolment requests must not hide previously submitted keys. Enrolment updates do not rewrite assessment values.
 - `pre_assessment_score`, `post_assessment_score`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date` accept omission, `null`, or blank strings (including whitespace), stored as SQL `NULL`. These empty values clear previous values on matching facts. Other fields remain required.
-- In `gender_assessment` only `gender` is required; every other field is optional or may be empty. Supplied `pre_assessed_student_count`, `post_assessed_student_count` and `time_usage_minutes` must be non-negative integers; supplied scores and improvement percentage must be numeric. Validate supplied scores against a configurable programme score range rather than assuming a maximum of 100.
+- In `gender_assessment` only `gender` and `time_usage_minutes` are required; every other field is optional or may be empty. Supplied `pre_assessed_student_count`, `post_assessed_student_count` and `time_usage_minutes` must be non-negative integers; supplied scores and improvement percentage must be numeric. Validate supplied scores against a configurable programme score range rather than assuming a maximum of 100.
 - Validate each supplied date as `YYYY-MM-DD` and require post-assessment date not to precede pre-assessment date only when both are supplied.
 - Accept and validate the supplied `learning_improvement_percentage`; do not silently recalculate it. If automatic calculation is added later, the formula must be configurable and documented.
 - Do not add a fixed cycle/frequency/schedule field to the request. Repeated submissions update matching facts and preserve omitted keys. `submission_reference` is not accepted in assessment requests, returned in responses, or stored; unknown-field validation rejects obsolete references with HTTP 400.

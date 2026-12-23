@@ -7,6 +7,7 @@ This diagram reflects the PAL migrations for the `rvsk_adaptive_learning` schema
 ```mermaid
 erDiagram
     pal_academic_year_master ||..o{ pal_program_master : contains
+    pal_platform_medium_master ||..o{ pal_program_master : classifies
     pal_program_master ||..o{ pal_program_grade : covers
     pal_program_master ||..o{ pal_program_subject : covers
     pal_program_master ||..o{ pal_enrolment_reference : reserves
@@ -16,6 +17,11 @@ erDiagram
     pal_enrolment_submission ||..o{ pal_teacher_enrolment : "last supplied"
     pal_enrolment_submission ||..o{ pal_student_enrolment : "last supplied"
     pal_program_master ||..o{ pal_assessment_fact : tracks
+
+    pal_platform_medium_master {
+        smallint platform_medium_code PK
+        varchar platform_medium_name UK
+    }
 
     pal_academic_year_master {
         integer academic_year_id PK
@@ -35,7 +41,7 @@ erDiagram
         varchar state_code
         varchar pal_program_name
         varchar pal_application_name
-        varchar pal_platform_medium
+        varchar pal_platform_medium FK
         text_array pal_medium_of_instructions
         varchar integration_mechanism
         text technical_architecture
@@ -137,7 +143,8 @@ erDiagram
 ## How enrolments and assessments relate
 
 - **Nullable teacher fields:** `teacher_training_enrolled` and `teacher_training_trained` allow `NULL`; the database check applies `trained <= enrolled <= total` to the values present.
-- **Nullable assessment fields:** every `pal_assessment_fact` value column except the key columns allows `NULL`: `pre_assessed_student_count`, `post_assessed_student_count`, `pre_assessment_score`, `post_assessment_score`, `learning_improvement_percentage`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date`. Omitted, null, or blank API values clear those fields on matching records. Supplied values remain validated.
+- **Platform medium:** `pal_platform_medium_master` holds `1 = Mobile`, `2 = Web`, `3 = Both`. The API receives the code; `pal_program_master.pal_platform_medium` stores the name and references `platform_medium_name`.
+- **Nullable assessment fields:** every `pal_assessment_fact` value column except the key columns allows `NULL` (the API still requires `time_usage_minutes`; the column stays nullable for rows saved before that rule): `pre_assessed_student_count`, `post_assessed_student_count`, `pre_assessment_score`, `post_assessment_score`, `learning_improvement_percentage`, `time_usage_minutes`, `pre_assessment_date`, and `post_assessment_date`. Omitted, null, or blank API values clear those fields on matching records. Supplied values remain validated.
 - **Programme mediums** are master codes stored in `pal_program_master.pal_medium_of_instructions` as a PostgreSQL `text[]`; the API validates each code against the active rows of `rvsk_masters.medium_master` (schema from `MASTER_SCHEMA`), and there is no foreign key.
 - **Subjects** in programme coverage, student enrolment, and assessment are codes from `rvsk_masters.subject_master`. Programme registration checks them against the active master rows; enrolment and assessment subjects must be covered by the programme. There are no database foreign keys to the shared master schema.
 - **Reference reservations** are assigned to a programme when enrolment is queued and remain reserved even if processing fails; existing submission references are backfilled during migration.

@@ -135,7 +135,6 @@ describe('PalAssessmentService', () => {
     const item = body.schools[0].grades[0].subjects[0].gender_assessment[0];
     item.pre_assessment_score = null;
     item.post_assessment_score = null;
-    item.time_usage_minutes = null;
     item.pre_assessment_date = null;
     item.post_assessment_date = null;
     (factRepository.find as jest.Mock).mockResolvedValue([
@@ -157,7 +156,7 @@ describe('PalAssessmentService', () => {
         expect.objectContaining({
           pre_assessment_score: null,
           post_assessment_score: null,
-          time_usage_minutes: null,
+          time_usage_minutes: 20,
           pre_assessment_date: null,
           post_assessment_date: null,
         }),
@@ -166,10 +165,10 @@ describe('PalAssessmentService', () => {
     );
   });
 
-  it('stores a gender_assessment entry that has only gender', async () => {
+  it('stores a gender_assessment entry that has only gender and time usage', async () => {
     const body = structuredClone(dto);
     body.schools[0].grades[0].subjects[0].gender_assessment = [
-      { gender: 'Transgender' },
+      { gender: 'Transgender', time_usage_minutes: 45 },
     ];
     await service.ingest(body);
     expect(factRepository.upsert).toHaveBeenCalledWith(
@@ -181,7 +180,7 @@ describe('PalAssessmentService', () => {
           pre_assessment_score: null,
           post_assessment_score: null,
           learning_improvement_percentage: null,
-          time_usage_minutes: null,
+          time_usage_minutes: 45,
           pre_assessment_date: null,
           post_assessment_date: null,
         }),

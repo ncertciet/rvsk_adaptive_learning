@@ -8,6 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   AcademicYear,
+  PalPlatformMedium,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
@@ -81,6 +82,12 @@ export class PalFrameworkService {
           throw new BadRequestException('Academic year is inactive');
         }
 
+        const platformMedium = await manager
+          .getRepository(PalPlatformMedium)
+          .findOneBy({ platform_medium_code: dto.pal_platform_medium });
+        if (!platformMedium) {
+          throw new BadRequestException('Invalid platform medium code');
+        }
         const [mediums, subjects] = await Promise.all([
           this.findActiveCodes(
             manager,
@@ -134,7 +141,7 @@ export class PalFrameworkService {
             state_code: dto.state_code,
             pal_program_name: dto.pal_program_name,
             pal_application_name: dto.pal_application_name,
-            pal_platform_medium: dto.pal_platform_medium,
+            pal_platform_medium: platformMedium.platform_medium_name,
             pal_medium_of_instructions: dto.pal_medium_of_instructions,
             integration_mechanism: dto.integration_mechanism,
             technical_architecture: dto.technical_architecture,

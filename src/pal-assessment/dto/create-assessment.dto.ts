@@ -77,18 +77,11 @@ export class GenderAssessmentDto {
   @IsNumber({ allowNaN: false, allowInfinity: false })
   learning_improvement_percentage?: number | null;
 
-  @ApiPropertyOptional({
-    type: Number,
-    example: 120,
-    minimum: 0,
-    nullable: true,
-  })
-  @Transform(emptyToNull)
-  @IsOptional()
+  @ApiProperty({ example: 120, minimum: 0 })
   @IsInt()
   @Min(0)
   @Max(2147483647)
-  time_usage_minutes?: number | null;
+  time_usage_minutes: number;
 
   @ApiPropertyOptional({
     type: String,

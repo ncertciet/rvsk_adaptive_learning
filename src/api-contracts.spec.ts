@@ -11,6 +11,20 @@ import {
   GenderAssessmentDto,
 } from './pal-assessment/dto/create-assessment.dto';
 
+const validProgramme = {
+  state_code: '07',
+  pal_program_name: 'Foundational Learning Programme',
+  academic_year: '2026-27',
+  pal_application_name: 'Learning App',
+  pal_platform_medium: 1,
+  pal_medium_of_instructions: ['HIN'],
+  integration_mechanism: 'API',
+  technical_architecture: 'Cloud-based REST API',
+  grades_covered: ['2'],
+  pal_subjects_covered: ['MATH'],
+  teacher_dashboard_availability: true,
+};
+
 describe('PAL API request contracts', () => {
   it('accepts the exact programme registration shape and rejects unknown fields', async () => {
     const body = {
@@ -18,7 +32,7 @@ describe('PAL API request contracts', () => {
       pal_program_name: 'Foundational Learning Programme',
       academic_year: '2026-27',
       pal_application_name: 'Learning App',
-      pal_platform_medium: 'Mobile Application',
+      pal_platform_medium: 1,
       pal_medium_of_instructions: ['Hindi', 'English'],
       integration_mechanism: 'API',
       technical_architecture: 'Cloud-based REST API',
@@ -195,7 +209,7 @@ describe('PAL API request contracts', () => {
         learning_improvement_percentage: empty,
         pre_assessment_score: empty,
         post_assessment_score: empty,
-        time_usage_minutes: empty,
+        time_usage_minutes: 120,
         pre_assessment_date: empty,
         post_assessment_date: empty,
       });
@@ -206,7 +220,7 @@ describe('PAL API request contracts', () => {
       expect(dto.learning_improvement_percentage).toBe(expected);
       expect(dto.pre_assessment_score).toBe(expected);
       expect(dto.post_assessment_score).toBe(expected);
-      expect(dto.time_usage_minutes).toBe(expected);
+      expect(dto.time_usage_minutes).toBe(120);
       expect(dto.pre_assessment_date).toBe(expected);
       expect(dto.post_assessment_date).toBe(expected);
     },
@@ -228,18 +242,80 @@ describe('PAL API request contracts', () => {
       pre_assessed_student_count: 1,
       post_assessed_student_count: 2,
       learning_improvement_percentage: 0,
+      time_usage_minutes: 30,
       [field]: value,
     });
     const errors = await validate(dto);
     expect(errors.map((error) => error.property)).toContain(field);
   });
 
-  it('requires only gender in gender_assessment', async () => {
+  it('requires only gender and time_usage_minutes in gender_assessment', async () => {
     const errors = await validate(plainToInstance(GenderAssessmentDto, {}));
-    expect(errors.map((error) => error.property)).toEqual(['gender']);
+    expect(errors.map((error) => error.property).sort()).toEqual([
+      'gender',
+      'time_usage_minutes',
+    ]);
     await expect(
-      validate(plainToInstance(GenderAssessmentDto, { gender: 'Female' })),
+      validate(
+        plainToInstance(GenderAssessmentDto, {
+          gender: 'Female',
+          time_usage_minutes: 0,
+        }),
+      ),
     ).resolves.toHaveLength(0);
+  });
+
+  it.each([undefined, null, '', ' '])(
+    'rejects time_usage_minutes when it is missing or empty: %p',
+    async (value) => {
+      const errors = await validate(
+        plainToInstance(GenderAssessmentDto, {
+          gender: 'Male',
+          time_usage_minutes: value,
+        }),
+      );
+      expect(errors.map((error) => error.property)).toEqual([
+        'time_usage_minutes',
+      ]);
+    },
+  );
+
+  it.each([1, 2, 3, '1', ' 2 ', '3'])(
+    'accepts platform medium %p and converts it to a number',
+    async (value) => {
+      const dto = plainToInstance(RegisterProgramDto, {
+        ...validProgramme,
+        pal_platform_medium: value,
+      });
+      expect(await validate(dto)).toHaveLength(0);
+      expect(dto.pal_platform_medium).toBe(Number(String(value).trim()));
+    },
+  );
+
+  it.each([
+    0,
+    4,
+    -1,
+    1.5,
+    '',
+    'Mobile',
+    'Web',
+    'Both',
+    '12',
+    true,
+    [],
+    null,
+    undefined,
+  ])('rejects platform medium %p', async (value) => {
+    const errors = await validate(
+      plainToInstance(RegisterProgramDto, {
+        ...validProgramme,
+        pal_platform_medium: value,
+      }),
+    );
+    expect(errors.map((error) => error.property)).toEqual([
+      'pal_platform_medium',
+    ]);
   });
   it.each(['Male', 'Female', 'Transgender', ' Transgender '])(
     'accepts the gender %p in enrolment and assessment',
@@ -256,6 +332,7 @@ describe('PAL API request contracts', () => {
             pre_assessed_student_count: 1,
             post_assessed_student_count: 2,
             learning_improvement_percentage: 0,
+            time_usage_minutes: 30,
           }),
         ),
       ).toHaveLength(0);
@@ -274,6 +351,7 @@ describe('PAL API request contracts', () => {
           pre_assessed_student_count: 1,
           post_assessed_student_count: 2,
           learning_improvement_percentage: 0,
+          time_usage_minutes: 30,
         }),
       );
       for (const errors of [enrolment, assessment]) {
@@ -297,6 +375,7 @@ describe('PAL API request contracts', () => {
       pre_assessed_student_count: 10,
       post_assessed_student_count: 9,
       learning_improvement_percentage: 0,
+      time_usage_minutes: 30,
       [field]: value,
     });
     const errors = await validate(dto);
@@ -311,6 +390,7 @@ describe('PAL API request contracts', () => {
         pre_assessed_student_count: 10,
         post_assessed_student_count: 9,
         learning_improvement_percentage: 0,
+        time_usage_minutes: 30,
       }),
       { whitelist: true, forbidNonWhitelisted: true },
     );

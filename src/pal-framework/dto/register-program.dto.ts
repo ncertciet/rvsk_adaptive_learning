@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDefined,
+  IsIn,
   IsNotEmpty,
   IsString,
   MaxLength,
@@ -13,6 +14,15 @@ import { ApiProperty } from '@nestjs/swagger';
 
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+// Platform medium codes accepted by the API: 1 = Mobile, 2 = Web, 3 = Both.
+export const PLATFORM_MEDIUM_CODES = [1, 2, 3];
+
+// Accepts the digit as a number or as a numeric string such as "2".
+const toPlatformMediumCode = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' && /^\s*[123]\s*$/.test(value)
+    ? Number(value.trim())
+    : value;
 
 const trimArray = ({ value }: TransformFnParams): unknown => {
   if (!Array.isArray(value)) {
@@ -50,12 +60,16 @@ export class RegisterProgramDto {
   @MaxLength(200)
   pal_application_name: string;
 
-  @ApiProperty({ example: 'Mobile Application' })
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  pal_platform_medium: string;
+  @ApiProperty({
+    enum: PLATFORM_MEDIUM_CODES,
+    example: 1,
+    description: 'Platform medium code: 1 = Mobile, 2 = Web, 3 = Both',
+  })
+  @Transform(toPlatformMediumCode)
+  @IsIn(PLATFORM_MEDIUM_CODES, {
+    message: 'pal_platform_medium must be 1 (Mobile), 2 (Web) or 3 (Both)',
+  })
+  pal_platform_medium: number;
 
   @ApiProperty({
     type: [String],

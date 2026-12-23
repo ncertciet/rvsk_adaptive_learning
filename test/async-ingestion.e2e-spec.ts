@@ -58,6 +58,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
                     pre_assessed_student_count: 7,
                     post_assessed_student_count: 8,
                     learning_improvement_percentage: 10,
+                    time_usage_minutes: 15,
                   },
                 ],
               },
@@ -175,7 +176,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
         pal_program_name: 'Asynchronous programme',
         academic_year: '2026-27',
         pal_application_name: 'Test',
-        pal_platform_medium: 'Mobile',
+        pal_platform_medium: 1,
         pal_medium_of_instructions: ['HI'],
         integration_mechanism: 'API',
         technical_architecture: 'Test',
@@ -280,7 +281,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
       pal_program_name: 'Other state',
       academic_year: '2026-27',
       pal_application_name: 'Test',
-      pal_platform_medium: 'Mobile',
+      pal_platform_medium: 1,
       pal_medium_of_instructions: ['HI'],
       integration_mechanism: 'API',
       technical_architecture: 'Test',
@@ -619,6 +620,7 @@ describeWithDatabase('Asynchronous PAL ingestion', () => {
         'TransgenderGender1796800000000',
         'PrePostAssessedCounts1796900000000',
         'OptionalTeacherAndAssessmentFields1797000000000',
+        'PlatformMediumMaster1797100000000',
       ]);
       const results = await runner.manager.query<
         Array<{

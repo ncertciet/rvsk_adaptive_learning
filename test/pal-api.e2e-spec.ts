@@ -169,7 +169,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         pal_program_name: programName,
         academic_year: academicYearCode,
         pal_application_name: 'E2E App',
-        pal_platform_medium: 'Mobile',
+        pal_platform_medium: 1,
         pal_medium_of_instructions: [englishCode, hindiCode],
         integration_mechanism: 'API',
         technical_architecture: 'Test',
@@ -384,7 +384,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
         pal_program_name: `Other programme ${randomUUID()}`,
         academic_year: academicYearCode,
         pal_application_name: 'E2E App',
-        pal_platform_medium: 'Mobile',
+        pal_platform_medium: 1,
         pal_medium_of_instructions: [englishCode],
         integration_mechanism: 'API',
         technical_architecture: 'Test',
@@ -765,7 +765,6 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const optionalFields = [
       'pre_assessment_score',
       'post_assessment_score',
-      'time_usage_minutes',
       'pre_assessment_date',
       'post_assessment_date',
     ];
@@ -775,7 +774,6 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     const validFields = {
       pre_assessment_score: 40,
       post_assessment_score: 60,
-      time_usage_minutes: 20,
       pre_assessment_date: '2026-07-10',
       post_assessment_date: '2026-10-10',
     };
@@ -797,6 +795,7 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
                       pre_assessed_student_count: 1,
                       post_assessed_student_count: 2,
                       learning_improvement_percentage: 50,
+                      time_usage_minutes: 20,
                       ...fields,
                     },
                   ],
@@ -871,14 +870,50 @@ describeWithDatabase('PAL API (isolated PostgreSQL integration)', () => {
     await accept({
       pre_assessment_score: 40,
       post_assessment_score: null,
+      time_usage_minutes: 20,
       pre_assessment_date: null,
       post_assessment_date: '2026-10-10',
     });
     expect(await repository.findOneByOrFail(scope)).toMatchObject({
       post_assessment_score: null,
-      time_usage_minutes: null,
+      time_usage_minutes: 20,
       pre_assessment_date: null,
       post_assessment_date: '2026-10-10',
+    });
+  });
+
+  it('rejects an assessment entry without time_usage_minutes', async () => {
+    const response = await request(app.getHttpServer() as App)
+      .post('/api/v1/pal/assessment')
+      .send({
+        pal_program_id: programId,
+        state_code: '99',
+        schools: [
+          {
+            udise_code: '99010100101',
+            grades: [
+              {
+                grade: '2',
+                subjects: [
+                  {
+                    subject: englishCode,
+                    gender_assessment: [{ gender: 'Male' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      .expect(400);
+    expect(response.body).toMatchObject({
+      errors: [
+        {
+          field:
+            'schools.0.grades.0.subjects.0.gender_assessment.0.time_usage_minutes',
+          message: 'time_usage_minutes is mandatory',
+        },
+      ],
     });
   });
 

@@ -9,6 +9,7 @@ import {
   AcademicYear,
   PalProgram,
   PalProgramGrade,
+  PalPlatformMedium,
   PalProgramSubject,
 } from '../database/entities';
 import { PalFrameworkService } from './pal-framework.service';
@@ -19,7 +20,7 @@ describe('PalFrameworkService', () => {
     pal_program_name: 'Learning Programme',
     academic_year: '2026-27',
     pal_application_name: 'Learning App',
-    pal_platform_medium: 'Mobile',
+    pal_platform_medium: 2,
     pal_medium_of_instructions: ['Hindi', 'English'],
     integration_mechanism: 'API',
     technical_architecture: 'REST API',
@@ -38,6 +39,7 @@ describe('PalFrameworkService', () => {
   let programRepository: Record<string, unknown>;
   let gradeRepository: Record<string, unknown>;
   let subjectRepository: Record<string, unknown>;
+  let platformMediumRepository: Record<string, unknown>;
 
   beforeEach(() => {
     const academicYearRepository = {
@@ -54,11 +56,32 @@ describe('PalFrameworkService', () => {
     };
     gradeRepository = { insert: jest.fn().mockResolvedValue(undefined) };
     subjectRepository = { insert: jest.fn().mockResolvedValue(undefined) };
+    platformMediumRepository = {
+      findOneBy: jest.fn(
+        ({ platform_medium_code }: { platform_medium_code: number }) =>
+          Promise.resolve(
+            ({ 1: 'Mobile', 2: 'Web', 3: 'Both' } as Record<number, string>)[
+              platform_medium_code
+            ]
+              ? {
+                  platform_medium_code,
+                  platform_medium_name: (
+                    { 1: 'Mobile', 2: 'Web', 3: 'Both' } as Record<
+                      number,
+                      string
+                    >
+                  )[platform_medium_code],
+                }
+              : null,
+          ),
+      ),
+    };
     repositories = new Map<unknown, Record<string, unknown>>([
       [AcademicYear, academicYearRepository],
       [PalProgram, programRepository],
       [PalProgramGrade, gradeRepository],
       [PalProgramSubject, subjectRepository],
+      [PalPlatformMedium, platformMediumRepository],
     ]);
     mediumCodes = ['Hindi', 'English'];
     subjectCodes = ['Maths', 'English'];
@@ -99,6 +122,7 @@ describe('PalFrameworkService', () => {
     expect(programRepository.save).toHaveBeenCalledWith(
       expect.objectContaining({
         pal_program_id: 'PAL2026-012',
+        pal_platform_medium: 'Web',
         pal_medium_of_instructions: ['Hindi', 'English'],
       }),
     );
@@ -163,6 +187,24 @@ describe('PalFrameworkService', () => {
       ),
       [['Maths', 'English']],
     );
+  });
+
+  it.each([
+    [1, 'Mobile'],
+    [2, 'Web'],
+    [3, 'Both'],
+  ])('saves platform medium code %i as the name %s', async (code, name) => {
+    await service.register({ ...dto, pal_platform_medium: code });
+    expect(programRepository.save).toHaveBeenCalledWith(
+      expect.objectContaining({ pal_platform_medium: name }),
+    );
+  });
+
+  it('rejects a platform medium code that is not in the master', async () => {
+    await expect(
+      service.register({ ...dto, pal_platform_medium: 9 }),
+    ).rejects.toThrow('Invalid platform medium code');
+    expect(programRepository.save).not.toHaveBeenCalled();
   });
 
   it('rejects unknown or inactive medium and subject codes', async () => {

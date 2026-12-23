@@ -102,7 +102,8 @@ Sources: [auth guard](../src/auth/auth.guard.ts), [auth service](../src/auth/aut
 | `state_code` | Trimmed string of exactly two digits; also subject to the 403 state guard. |
 | `academic_year` | Trimmed string matching `YYYY-YY` (four digits, hyphen, two digits). |
 | `pal_program_name`, `pal_application_name` | Trimmed non-empty strings, maximum 200 characters each. |
-| `pal_platform_medium`, `integration_mechanism` | Trimmed non-empty strings, maximum 100 characters each. |
+| `pal_platform_medium` | Required code `1` (Mobile), `2` (Web) or `3` (Both), sent as a number (a numeric string such as `"2"` is also accepted). Any other value, including a text such as `Mobile`, is rejected with `pal_platform_medium must be 1 (Mobile), 2 (Web) or 3 (Both)`. The programme stores the matching name from `pal_platform_medium_master`. |
+| `integration_mechanism` | Trimmed non-empty string, maximum 100 characters. |
 | `technical_architecture` | Trimmed non-empty string. |
 | `pal_medium_of_instructions` | Non-empty array of trimmed non-empty medium master codes, each at most 100 characters. |
 | `grades_covered` | Non-empty array of trimmed non-empty strings, each at most 20 characters. |
@@ -117,6 +118,7 @@ Additional business validations:
 | Each medium code and subject code must exist and be active (`is_active = true`) in `rvsk_masters.medium_master` or `rvsk_masters.subject_master` (schema from `MASTER_SCHEMA`). | 400 |
 | Academic year code must exist. | 404 |
 | Academic year must be active. | 400 |
+| `pal_platform_medium` must exist in `pal_platform_medium_master`. | 400 |
 | `(academic year, state code, programme name)` must be unique. A detected PostgreSQL unique violation during registration also maps to a conflict. | 409 |
 
 After validation the transaction obtains a sequence value, creates an ID in the form `PAL<starting-year>-<sequence>` (sequence padded to at least three digits), then saves the programme, grades and subjects. Sequence/database failures not mapped to a conflict are unexpected errors (500).
@@ -169,9 +171,9 @@ Sources: [enrolment DTO](../src/pal-enrolment/dto/create-enrolment.dto.ts), [enr
 | `pre_assessed_student_count`, `post_assessed_student_count` | Optional integers from 0 to 2147483647: the number of students who took the pre-assessment and the post-assessment. The removed `assessed_student_count` field is rejected as an unknown property. No relationship between the two counts is enforced. |
 | `learning_improvement_percentage` | Optional finite number. It is stored as supplied, not recalculated; no percentage range is enforced. |
 
-Only `gender` is required in each `gender_assessment` entry. Every other field in the entry may be omitted, `null` or a blank string, and is then stored as `NULL`, clearing any previous value on the matching record.
+Only `gender` and `time_usage_minutes` are required in each `gender_assessment` entry. Every other field in the entry may be omitted, `null` or a blank string, and is then stored as `NULL`, clearing any previous value on the matching record.
 | `pre_assessment_score`, `post_assessment_score` | Optional finite numbers; supplied values are also checked against the configured score range. |
-| `time_usage_minutes` | Optional integer from 0 to 2147483647. |
+| `time_usage_minutes` | Required integer from 0 to 2147483647. Missing, `null` or blank returns `time_usage_minutes is mandatory`. |
 | `pre_assessment_date`, `post_assessment_date` | Optional valid calendar dates in exact `YYYY-MM-DD` form. |
 
 The five optional scores/usage/date fields accept omission, `null`, or blank strings (including whitespace). Blank strings become `null`; these values clear the corresponding existing values when a matching record is updated.

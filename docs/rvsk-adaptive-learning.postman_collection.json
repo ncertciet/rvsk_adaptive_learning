@@ -68,7 +68,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": \"Mobile Application\",\n  \"pal_medium_of_instructions\": [\n    \"{{mediumCode}}\",\n    \"{{mediumCode2}}\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"{{subjectCode}}\",\n    \"{{subjectCode2}}\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
+              "raw": "{\n  \"state_code\": \"{{stateCode}}\",\n  \"pal_program_name\": \"Foundational Learning Programme\",\n  \"academic_year\": \"{{academicYear}}\",\n  \"pal_application_name\": \"Learning App\",\n  \"pal_platform_medium\": 1,\n  \"pal_medium_of_instructions\": [\n    \"{{mediumCode}}\",\n    \"{{mediumCode2}}\"\n  ],\n  \"integration_mechanism\": \"API\",\n  \"technical_architecture\": \"Cloud-based application with REST API integration\",\n  \"grades_covered\": [\n    \"2\",\n    \"3\"\n  ],\n  \"pal_subjects_covered\": [\n    \"{{subjectCode}}\",\n    \"{{subjectCode2}}\"\n  ],\n  \"teacher_dashboard_availability\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -86,7 +86,7 @@
                 "programs"
               ]
             },
-            "description": "Registers a PAL programme covering two mediums (mediumCode, mediumCode2) and two subjects (subjectCode, subjectCode2). Every code must exist in its master and appear only once. On HTTP 201, saves the returned pal_program_id as a collection variable for the enrolment and assessment requests."
+            "description": "Registers a PAL programme. pal_platform_medium is a code: 1 = Mobile, 2 = Web, 3 = Both (any other value is rejected). The programme covers two mediums (mediumCode, mediumCode2) and two subjects (subjectCode, subjectCode2). Every code must exist in its master and appear only once. On HTTP 201, saves the returned pal_program_id as a collection variable for the enrolment and assessment requests."
           },
           "event": [
             {
@@ -200,7 +200,7 @@
                 "assessment"
               ]
             },
-            "description": "Validates and queues assessment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. In each gender_assessment entry only gender is required; the counts, scores, learning_improvement_percentage, time_usage_minutes and dates can be left out, null or empty. Matching enrolment is not required."
+            "description": "Validates and queues assessment. HTTP 202 means submitted, not completed; poll the saved job ID. Batches can partially commit if a job fails. Programme and state must match; subject codes must be covered by the programme. In each gender_assessment entry gender and time_usage_minutes are required; the counts, scores, learning_improvement_percentage and dates can be left out, null or empty. Matching enrolment is not required."
           },
           "event": [
             {

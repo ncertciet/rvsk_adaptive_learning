@@ -5,9 +5,19 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  PrimaryColumn,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+
+@Entity({ name: 'pal_platform_medium_master' })
+export class PalPlatformMedium {
+  @PrimaryColumn({ type: 'smallint' })
+  platform_medium_code: number;
+
+  @Column({ type: 'varchar', length: 50, unique: true })
+  platform_medium_name: string;
+}
 
 @Entity({ name: 'pal_academic_year_master' })
 @Index('uq_pal_academic_year_code', ['academic_year_code'], { unique: true })
@@ -352,6 +362,7 @@ export class AssessmentFact {
 
 export const PAL_ENTITIES = [
   AcademicYear,
+  PalPlatformMedium,
   PalProgram,
   PalProgramGrade,
   PalProgramSubject,
